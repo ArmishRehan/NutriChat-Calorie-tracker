@@ -1,56 +1,54 @@
-# Welcome to your Expo app 👋
+# NutriChat
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A personal AI calorie & macro tracker. Log meals by chatting or snapping a photo; Gemini estimates
+calories and macros (tuned for Pakistani / South Asian food). All data stays on the phone.
 
-## Get started
+> Status: **Milestone 1 — scaffold.** Tabs, theme (light/dark/system), SQLite with migrations.
 
-1. Install dependencies
+## Requirements
 
-   ```bash
-   npm install
-   ```
+- Node.js 20+ (22 tested), npm
+- An Android phone with the **Expo Go** app (Play Store)
 
-2. Start the app
+## Run in development (Expo Go, no Android SDK needed)
 
-   ```bash
-   npx expo start
-   ```
+1. `npm install`
+2. `npm start`
+3. Open **Expo Go** on the phone → **Scan QR code** → scan the QR shown in the terminal.
+   The phone and PC must be on the same Wi‑Fi. If it can't connect, run `npm start -- --tunnel`.
 
-In the output, you'll find options to open the app in a
+Code changes reload on the phone automatically.
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+## Scripts
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+| Command             | What it does                    |
+| ------------------- | ------------------------------- |
+| `npm start`         | Start the Metro dev server      |
+| `npm test`          | Jest unit tests                 |
+| `npm run lint`      | ESLint + Prettier check         |
+| `npm run typecheck` | TypeScript (strict)             |
+| `npm run check`     | All three of the above          |
+| `npm run format`    | Auto-format everything          |
 
-## Get a fresh project
+## Project structure
 
-When you're ready, run:
-
-```bash
-npm run reset-project
+```
+src/
+  app/                 Expo Router routes (every file is a screen)
+    _layout.tsx        Root: DB bootstrap, theme, onboarding guard
+    onboarding.tsx     First-launch flow
+    (tabs)/            Today · Log · Progress · Settings
+  components/          Shared UI (AppText, Button, Card, Screen, EmptyState)
+  db/                  SQLite client, migrations, repositories
+  stores/              Zustand stores (UI/preferences state)
+  theme/               Palette + useAppTheme()
+  utils/               Pure helpers (dates, …) — unit tested
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+### Database migrations
 
-### Other setup steps
+Schema lives in `src/db/migrations.ts` as an ordered list. The current version is stored in
+SQLite's `PRAGMA user_version`; on startup `runMigrations()` applies anything newer, each in a
+transaction. **Never edit a shipped migration — append a new one.**
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Building the APK, Gemini setup (`SETUP.md`) and the model/prompt docs are added in later milestones.
