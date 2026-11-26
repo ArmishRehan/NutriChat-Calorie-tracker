@@ -31,10 +31,18 @@ export class GeminiClient implements NutritionAI {
   private async createOnce(body: CreateInteractionRequest): Promise<InteractionResponse> {
     const doFetch = this.opts.fetchImpl ?? fetch;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), GEMINI.requestTimeoutMs);
+    // Track the timeout ourselves: expo/fetch (the global fetch since SDK 58) reports an abort as
+    // a generic "fetch failed: Fetch request has been canceled" Error, not a DOM AbortError.
+    let timedOut = false;
+    const started = Date.now();
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, GEMINI.requestTimeoutMs);
     this.opts.onRequest?.();
 
     let res: Response;
+    let raw: string;
     try {
       res = await doFetch(`${GEMINI.baseUrl}/interactions`, {
         method: 'POST',
@@ -46,24 +54,25 @@ export class GeminiClient implements NutritionAI {
         body: JSON.stringify({ store: false, ...body }),
         signal: controller.signal,
       });
+      raw = await res.text(); // inside the timeout too: a stalled body must not hang forever
     } catch (err) {
-      const aborted = err instanceof Error && err.name === 'AbortError';
-      const detail = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
-      throw new AIError(
-        'network',
-        aborted
-          ? `The request timed out after ${GEMINI.requestTimeoutMs / 1000} s.`
-          : 'Network request failed.',
-        undefined,
-        aborted ? 'timeout' : 'fetch_failed',
-        detail,
-      );
+      const elapsed = ((Date.now() - started) / 1000).toFixed(1);
+      const detail = `${err instanceof Error ? `${err.name}: ${err.message}` : String(err)} (after ${elapsed} s)`;
+      if (timedOut) {
+        throw new AIError(
+          'timeout',
+          `Gemini didn't answer within ${GEMINI.requestTimeoutMs / 1000} s.`,
+          undefined,
+          'timeout',
+          detail,
+        );
+      }
+      throw new AIError('network', 'Network request failed.', undefined, 'fetch_failed', detail);
     } finally {
       clearTimeout(timer);
     }
 
     let json: unknown = null;
-    const raw = await res.text();
     try {
       json = raw ? JSON.parse(raw) : null;
     } catch {

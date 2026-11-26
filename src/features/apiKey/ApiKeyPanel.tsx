@@ -32,6 +32,11 @@ async function describe(err: unknown): Promise<string> {
     if (err.kind === 'rate_limited' || err.kind === 'quota_exceeded') {
       return `${userMessage(err)} (Your key is valid and has been saved.)`;
     }
+    if (err.kind === 'timeout') {
+      return `${userMessage(err)} The connection to Google works, but no reply arrived within the time limit.
+
+Technical detail: ${err.detail ?? err.message}`;
+    }
     if (err.kind === 'network') {
       const report = await checkReachability();
       return explainReachability(report, [err.message, err.detail].filter(Boolean).join(' '));

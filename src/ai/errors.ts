@@ -3,7 +3,8 @@ export type AIErrorKind =
   | 'invalid_key'
   | 'rate_limited' // per-minute limit: retry with backoff
   | 'quota_exceeded' // daily limit: don't retry
-  | 'network' // offline / DNS / timeout: queue and retry later
+  | 'network' // offline / DNS: queue and retry later
+  | 'timeout' // connected, but no reply in time
   | 'model_not_found'
   | 'blocked' // safety / content policy
   | 'bad_request'
@@ -40,6 +41,8 @@ export function userMessage(err: AIError): string {
       return 'Daily Gemini quota used up. It resets at midnight Pacific time (around 12–1 pm in Pakistan).';
     case 'network':
       return 'No internet connection. Your message will be sent when you are back online.';
+    case 'timeout':
+      return 'Gemini took too long to answer. Try again in a moment.';
     case 'model_not_found':
       return 'The model ID in Settings was not found. Check the model name.';
     case 'blocked':

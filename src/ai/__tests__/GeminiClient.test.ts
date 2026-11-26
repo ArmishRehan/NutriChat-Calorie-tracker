@@ -102,6 +102,28 @@ describe('GeminiClient', () => {
     expect(calls).toHaveLength(1);
   });
 
+  it('reports a timeout even though expo/fetch throws a generic "canceled" Error', async () => {
+    jest.useFakeTimers();
+    try {
+      // Mimics expo/fetch: on abort it rejects with a plain Error, not a DOM AbortError.
+      const fetchImpl = ((_url: string, init: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () =>
+            reject(new Error('fetch failed: Fetch request has been canceled')),
+          );
+        })) as unknown as typeof fetch;
+      const client = new GeminiClient({ apiKey: 'k', modelId: 'm', fetchImpl });
+      const pending = client.testConnection().catch((x: unknown) => x);
+      await jest.advanceTimersByTimeAsync(45_000);
+      const e = (await pending) as AIError;
+      expect(e).toBeInstanceOf(AIError);
+      expect(e.kind).toBe('timeout');
+      expect(e.detail).toMatch(/Fetch request has been canceled \(after 45\.0 s\)/);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('maps fetch failures to network errors', async () => {
     const { client } = makeClient([new TypeError('Network request failed')]);
     const e = await client.testConnection().catch((x: unknown) => x);
