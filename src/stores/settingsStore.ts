@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
 import { GEMINI } from '@/config';
+import { getProfile } from '@/db/profileRepo';
 import { getAllSettings, setSetting } from '@/db/settingsRepo';
 import type { HeightUnit, VolumeUnit, WeightUnit } from '@/utils/units';
 
@@ -44,12 +45,13 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   units: DEFAULT_UNITS,
 
   hydrate: async () => {
-    const all = await getAllSettings();
+    const [all, profile] = await Promise.all([getAllSettings(), getProfile()]);
     const storedUnits = (all.units ?? {}) as Partial<Units>;
     set({
       hydrated: true,
       theme: pick<ThemePreference>(all.theme, ['system', 'light', 'dark'], 'system'),
-      onboardingComplete: all.onboardingComplete === true,
+      // Require a saved profile too (covers installs from the Milestone 1 placeholder).
+      onboardingComplete: all.onboardingComplete === true && profile !== null,
       modelId:
         typeof all.modelId === 'string' && all.modelId.trim()
           ? all.modelId.trim()
