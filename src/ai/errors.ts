@@ -17,6 +17,8 @@ export class AIError extends Error {
     message: string,
     public readonly status?: number,
     public readonly code?: string,
+    /** Low-level cause (e.g. the native fetch error) for diagnostics. */
+    public readonly detail?: string,
   ) {
     super(message);
     this.name = 'AIError';

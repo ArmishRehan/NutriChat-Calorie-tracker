@@ -48,7 +48,16 @@ export class GeminiClient implements NutritionAI {
       });
     } catch (err) {
       const aborted = err instanceof Error && err.name === 'AbortError';
-      throw new AIError('network', aborted ? 'The request timed out.' : 'Network request failed.');
+      const detail = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+      throw new AIError(
+        'network',
+        aborted
+          ? `The request timed out after ${GEMINI.requestTimeoutMs / 1000} s.`
+          : 'Network request failed.',
+        undefined,
+        aborted ? 'timeout' : 'fetch_failed',
+        detail,
+      );
     } finally {
       clearTimeout(timer);
     }

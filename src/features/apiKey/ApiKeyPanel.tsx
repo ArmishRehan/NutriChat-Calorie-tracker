@@ -10,6 +10,7 @@ import {
   normalizeApiKey,
   setApiKey,
 } from '@/ai/apiKeyStore';
+import { checkReachability, explainReachability } from '@/ai/connectivity';
 import { AIError, userMessage } from '@/ai/errors';
 import { AppText } from '@/components/AppText';
 import { Banner } from '@/components/Banner';
@@ -24,13 +25,25 @@ type Status =
   | { kind: 'ok'; message: string }
   | { kind: 'error'; message: string };
 
-function describe(err: unknown): string {
+/** Turns a test failure into a helpful message, diagnosing network problems on the spot. */
+async function describe(err: unknown): Promise<string> {
   if (err instanceof AIError) {
     // For quota/rate issues the key itself is fine — say so.
     if (err.kind === 'rate_limited' || err.kind === 'quota_exceeded') {
-      return `${userMessage(err)} (Your key is valid.)`;
+      return `${userMessage(err)} (Your key is valid and has been saved.)`;
     }
-    return userMessage(err);
+    if (err.kind === 'network') {
+      const report = await checkReachability();
+      return explainReachability(report, [err.message, err.detail].filter(Boolean).join(' '));
+    }
+    // Include Google's own wording — it is often the most specific hint.
+    const google =
+      err.message && !userMessage(err).includes(err.message)
+        ? `
+
+Google says: ${err.message}`
+        : '';
+    return `${userMessage(err)}${google}`;
   }
   return err instanceof Error ? err.message : String(err);
 }
@@ -100,7 +113,7 @@ export function ApiKeyPanel({ onSaved }: ApiKeyPanelProps) {
         await refresh();
         onSaved?.();
       }
-      setStatus({ kind: 'error', message: describe(err) });
+      setStatus({ kind: 'error', message: await describe(err) });
     }
   };
 
@@ -114,7 +127,7 @@ export function ApiKeyPanel({ onSaved }: ApiKeyPanelProps) {
         message: `Connected to ${r.modelId} in ${(r.latencyMs / 1000).toFixed(1)} s.`,
       });
     } catch (err) {
-      setStatus({ kind: 'error', message: describe(err) });
+      setStatus({ kind: 'error', message: await describe(err) });
     }
   };
 
