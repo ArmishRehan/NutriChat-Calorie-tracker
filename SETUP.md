@@ -14,7 +14,8 @@ NutriChat stores it encrypted on your phone (Android Keystore) — it is never i
    Google account.
 2. Accept the terms if asked.
 3. Click **Create API key**. If asked for a project, let it create a default one.
-4. Copy the key — it starts with `AIza…`.
+4. Copy the key with the copy icon. Keys created since 28 May 2026 are "authorization keys"
+   and no longer start with `AIza…` — that is expected; both kinds work.
 5. In NutriChat (first launch, or **Settings → Gemini AI → Replace**), paste it and tap
    **Test & save key**. You should see “Connected to gemini-3.8-flash”.
 

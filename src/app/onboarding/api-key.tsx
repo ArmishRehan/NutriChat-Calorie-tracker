@@ -14,7 +14,7 @@ import { spacing } from '@/theme/colors';
 const STEPS = [
   'Tap “Get a free key” below (opens Google AI Studio).',
   'Sign in with your Google account and accept the terms.',
-  'Tap “Create API key”, then copy it (it starts with “AIza”).',
+  'Tap “Create API key”, then tap the copy icon next to the new key.',
   'Come back here, paste it, and tap “Test & save key”.',
 ];
 

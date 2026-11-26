@@ -2,7 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking, StyleSheet, View } from 'react-native';
 
 import { createAIClient } from '@/ai';
-import { deleteApiKey, getApiKey, looksLikeApiKey, maskKey, setApiKey } from '@/ai/apiKeyStore';
+import {
+  deleteApiKey,
+  getApiKey,
+  looksLikeApiKey,
+  maskKey,
+  normalizeApiKey,
+  setApiKey,
+} from '@/ai/apiKeyStore';
 import { AIError, userMessage } from '@/ai/errors';
 import { AppText } from '@/components/AppText';
 import { Banner } from '@/components/Banner';
@@ -64,11 +71,11 @@ export function ApiKeyPanel({ onSaved }: ApiKeyPanelProps) {
   }, []);
 
   const testAndSave = async () => {
-    const candidate = input.trim();
+    const candidate = normalizeApiKey(input);
     if (!looksLikeApiKey(candidate)) {
       setStatus({
         kind: 'error',
-        message: 'That doesn’t look like a Gemini API key (starts with “AIza…”).',
+        message: 'That doesn’t look like a complete API key. Copy it again from AI Studio.',
       });
       return;
     }
@@ -155,7 +162,7 @@ export function ApiKeyPanel({ onSaved }: ApiKeyPanelProps) {
               setInput(t);
               if (status.kind === 'error') setStatus({ kind: 'idle' });
             }}
-            placeholder="AIza…"
+            placeholder="Paste your key here"
             autoCapitalize="none"
             autoCorrect={false}
             secureTextEntry
