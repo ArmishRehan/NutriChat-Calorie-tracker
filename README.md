@@ -3,7 +3,7 @@
 A personal AI calorie & macro tracker. Log meals by chatting or snapping a photo; Gemini estimates
 calories and macros (tuned for Pakistani / South Asian food). All data stays on the phone.
 
-> Status: **Milestone 1 — scaffold.** Tabs, theme (light/dark/system), SQLite with migrations.
+> Status: **Milestone 2 — onboarding & profile.** API key (SecureStore) + test connection, profile, BMR/TDEE/macro plan.
 
 ## Requirements
 
@@ -21,14 +21,14 @@ Code changes reload on the phone automatically.
 
 ## Scripts
 
-| Command             | What it does                    |
-| ------------------- | ------------------------------- |
-| `npm start`         | Start the Metro dev server      |
-| `npm test`          | Jest unit tests                 |
-| `npm run lint`      | ESLint + Prettier check         |
-| `npm run typecheck` | TypeScript (strict)             |
-| `npm run check`     | All three of the above          |
-| `npm run format`    | Auto-format everything          |
+| Command             | What it does               |
+| ------------------- | -------------------------- |
+| `npm start`         | Start the Metro dev server |
+| `npm test`          | Jest unit tests            |
+| `npm run lint`      | ESLint + Prettier check    |
+| `npm run typecheck` | TypeScript (strict)        |
+| `npm run check`     | All three of the above     |
+| `npm run format`    | Auto-format everything     |
 
 ## Project structure
 
@@ -36,10 +36,14 @@ Code changes reload on the phone automatically.
 src/
   app/                 Expo Router routes (every file is a screen)
     _layout.tsx        Root: DB bootstrap, theme, onboarding guard
-    onboarding.tsx     First-launch flow
+    onboarding/        First-launch flow: welcome → API key → profile → plan
+    edit-profile.tsx   Settings → edit profile & goals
     (tabs)/            Today · Log · Progress · Settings
   components/          Shared UI (AppText, Button, Card, Screen, EmptyState)
+  ai/                  NutritionAI interface, Gemini REST client, errors, retry
+  config.ts            Default model ID + Gemini API constants
   db/                  SQLite client, migrations, repositories
+  features/            Feature modules (profile calc + forms, onboarding, apiKey)
   stores/              Zustand stores (UI/preferences state)
   theme/               Palette + useAppTheme()
   utils/               Pure helpers (dates, …) — unit tested
@@ -51,4 +55,13 @@ Schema lives in `src/db/migrations.ts` as an ordered list. The current version i
 SQLite's `PRAGMA user_version`; on startup `runMigrations()` applies anything newer, each in a
 transaction. **Never edit a shipped migration — append a new one.**
 
-Building the APK, Gemini setup (`SETUP.md`) and the model/prompt docs are added in later milestones.
+## Gemini, API key and building the APK
+
+See **[SETUP.md](SETUP.md)** — getting a key, free tier vs billing, and building a standalone
+APK with EAS (`npx eas-cli@latest build -p android --profile preview`).
+
+### Changing the model
+
+Settings → Gemini AI → Model ID (no rebuild). The default is `GEMINI.defaultModelId` in
+`src/config.ts`. The app uses the **Interactions API** (`POST /v1beta/interactions`) via plain
+`fetch` — see `src/ai/gemini/GeminiClient.ts`.

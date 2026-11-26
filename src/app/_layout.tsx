@@ -81,6 +81,7 @@ export default function RootLayout() {
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Protected guard={onboardingComplete}>
             <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="edit-profile" />
           </Stack.Protected>
           <Stack.Protected guard={!onboardingComplete}>
             <Stack.Screen name="onboarding" />

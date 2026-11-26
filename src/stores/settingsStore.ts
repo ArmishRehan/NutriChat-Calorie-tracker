@@ -1,32 +1,69 @@
 import { create } from 'zustand';
 
+import { GEMINI } from '@/config';
 import { getAllSettings, setSetting } from '@/db/settingsRepo';
+import type { HeightUnit, VolumeUnit, WeightUnit } from '@/utils/units';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 
-const THEMES: readonly ThemePreference[] = ['system', 'light', 'dark'];
+export interface Units {
+  weight: WeightUnit;
+  height: HeightUnit;
+  volume: VolumeUnit;
+}
+
+const DEFAULT_UNITS: Units = { weight: 'kg', height: 'cm', volume: 'ml' };
 
 interface SettingsState {
   hydrated: boolean;
   theme: ThemePreference;
   onboardingComplete: boolean;
+  /** Text-logging model. Empty string in storage = use default. */
+  modelId: string;
+  /** Optional "accurate mode" model for photos; null = same as modelId. */
+  photoModelId: string | null;
+  units: Units;
   hydrate: () => Promise<void>;
   setTheme: (theme: ThemePreference) => Promise<void>;
   setOnboardingComplete: (done: boolean) => Promise<void>;
+  setModelId: (id: string) => Promise<void>;
+  setPhotoModelId: (id: string | null) => Promise<void>;
+  setUnits: (patch: Partial<Units>) => Promise<void>;
 }
 
+const pick = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
+  allowed.includes(value as T) ? (value as T) : fallback;
+
 /** App-wide preferences, mirrored from the SQLite `settings` table. */
-export const useSettingsStore = create<SettingsState>((set) => ({
+export const useSettingsStore = create<SettingsState>((set, get) => ({
   hydrated: false,
   theme: 'system',
   onboardingComplete: false,
+  modelId: GEMINI.defaultModelId,
+  photoModelId: null,
+  units: DEFAULT_UNITS,
 
   hydrate: async () => {
     const all = await getAllSettings();
-    const theme = THEMES.includes(all.theme as ThemePreference)
-      ? (all.theme as ThemePreference)
-      : 'system';
-    set({ hydrated: true, theme, onboardingComplete: all.onboardingComplete === true });
+    const storedUnits = (all.units ?? {}) as Partial<Units>;
+    set({
+      hydrated: true,
+      theme: pick<ThemePreference>(all.theme, ['system', 'light', 'dark'], 'system'),
+      onboardingComplete: all.onboardingComplete === true,
+      modelId:
+        typeof all.modelId === 'string' && all.modelId.trim()
+          ? all.modelId.trim()
+          : GEMINI.defaultModelId,
+      photoModelId:
+        typeof all.photoModelId === 'string' && all.photoModelId.trim()
+          ? all.photoModelId.trim()
+          : null,
+      units: {
+        weight: pick<WeightUnit>(storedUnits.weight, ['kg', 'lb'], 'kg'),
+        height: pick<HeightUnit>(storedUnits.height, ['cm', 'ft'], 'cm'),
+        volume: pick<VolumeUnit>(storedUnits.volume, ['ml', 'oz'], 'ml'),
+      },
+    });
   },
 
   setTheme: async (theme) => {
@@ -37,5 +74,23 @@ export const useSettingsStore = create<SettingsState>((set) => ({
   setOnboardingComplete: async (done) => {
     await setSetting('onboardingComplete', done);
     set({ onboardingComplete: done });
+  },
+
+  setModelId: async (id) => {
+    const modelId = id.trim() || GEMINI.defaultModelId;
+    set({ modelId });
+    await setSetting('modelId', modelId);
+  },
+
+  setPhotoModelId: async (id) => {
+    const photoModelId = id?.trim() ? id.trim() : null;
+    set({ photoModelId });
+    await setSetting('photoModelId', photoModelId ?? '');
+  },
+
+  setUnits: async (patch) => {
+    const units = { ...get().units, ...patch };
+    set({ units });
+    await setSetting('units', units);
   },
 }));
