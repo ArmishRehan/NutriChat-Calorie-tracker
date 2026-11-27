@@ -89,7 +89,7 @@ export default function LogScreen() {
     let lastDate: string | null = null;
     for (const m of messages) {
       if (m.date !== lastDate) {
-        out.push({ kind: 'day', key: `day-${m.date}`, date: m.date });
+        out.push({ kind: 'day', key: `day-${m.date}-${m.id}`, date: m.date });
         lastDate = m.date;
       }
       out.push({ kind: 'msg', key: `m-${m.id}`, m });

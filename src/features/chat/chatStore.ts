@@ -13,6 +13,7 @@ import {
 } from '@/db/chatRepo';
 import { getDailyTotals, saveCard, type DailyTotals } from '@/db/logRepo';
 import { getLatestWeightKg, getProfile, getTargetsFor } from '@/db/profileRepo';
+import { mergeMessages } from '@/features/chat/mergeMessages';
 import { buildHistory, buildPromptContext } from '@/features/chat/buildRequest';
 import {
   blankFood,
@@ -60,6 +61,10 @@ let queueRunning = false;
 const persistTimers = new Map<number, ReturnType<typeof setTimeout>>();
 
 export const useChatStore = create<ChatState>((set, get) => {
+  /** Adds or replaces by id — a message can arrive twice (e.g. load() racing with send()). */
+  const upsertMessage = (msg: ChatMessage) =>
+    set((s) => ({ messages: mergeMessages(s.messages, [msg]) }));
+
   const patchMessage = (id: number, patch: Partial<ChatMessage>) =>
     set((s) => ({ messages: s.messages.map((m) => (m.id === id ? { ...m, ...patch } : m)) }));
 
@@ -123,7 +128,7 @@ export const useChatStore = create<ChatState>((set, get) => {
         }
       }
 
-      set((s) => ({ messages: [...s.messages, reply] }));
+      upsertMessage(reply);
 
       const autoSave = useSettingsStore.getState().autoSaveHighConfidence;
       if (hasCard && autoSave && !ai.clarifying_question && isHighConfidence(card)) {
@@ -161,7 +166,8 @@ export const useChatStore = create<ChatState>((set, get) => {
         getDailyTotals(toDateKey()),
         getTargetsFor(),
       ]);
-      set({ loaded: true, messages, today, targets });
+      // Keep anything added while the DB read was in flight, without duplicating it.
+      set((s) => ({ loaded: true, messages: mergeMessages(messages, s.messages), today, targets }));
     },
 
     refreshTotals: async () => {
@@ -173,7 +179,7 @@ export const useChatStore = create<ChatState>((set, get) => {
       const trimmed = text.trim();
       if (!trimmed) return;
       const userMsg = await insertMessage({ role: 'user', text: trimmed, status: 'pending' });
-      set((s) => ({ messages: [...s.messages, userMsg] }));
+      upsertMessage(userMsg);
       await get().processQueue();
     },
 
@@ -284,7 +290,7 @@ export const useChatStore = create<ChatState>((set, get) => {
         cardState: 'draft',
         date: user?.date,
       });
-      set((s) => ({ messages: [...s.messages, reply] }));
+      upsertMessage(reply);
     },
   };
 });
