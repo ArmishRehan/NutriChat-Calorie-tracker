@@ -148,6 +148,18 @@ CREATE TABLE api_usage (
 );
 `,
   },
+  {
+    version: 2,
+    name: 'link weight and water entries to chat cards',
+    sql: `
+ALTER TABLE weight_entries ADD COLUMN chat_message_id INTEGER;
+ALTER TABLE water_entries ADD COLUMN chat_message_id INTEGER;
+CREATE INDEX idx_food_entries_chat ON food_entries(chat_message_id);
+CREATE INDEX idx_exercise_entries_chat ON exercise_entries(chat_message_id);
+CREATE INDEX idx_weight_entries_chat ON weight_entries(chat_message_id);
+CREATE INDEX idx_water_entries_chat ON water_entries(chat_message_id);
+`,
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = migrations[migrations.length - 1]?.version ?? 0;

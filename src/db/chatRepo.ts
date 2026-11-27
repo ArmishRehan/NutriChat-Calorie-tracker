@@ -134,6 +134,11 @@ export async function updateMessage(
   await db.runAsync(`UPDATE chat_messages SET ${sets.join(', ')} WHERE id = ?`, ...args);
 }
 
+export async function deleteMessage(id: number): Promise<void> {
+  const db = await getDb();
+  await db.runAsync('DELETE FROM chat_messages WHERE id = ?', id);
+}
+
 /** Most recent `limit` messages, returned oldest first. */
 export async function listRecentMessages(limit = 200): Promise<ChatMessage[]> {
   const db = await getDb();

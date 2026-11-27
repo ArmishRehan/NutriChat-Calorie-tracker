@@ -78,19 +78,31 @@ export async function saveCard(
     }
     if (card.weightKg !== null) {
       await db.runAsync(
-        'INSERT INTO weight_entries (date, weight_kg, created_at) VALUES (?, ?, ?)',
+        'INSERT INTO weight_entries (date, weight_kg, chat_message_id, created_at) VALUES (?, ?, ?, ?)',
         opts.date,
         card.weightKg,
+        opts.chatMessageId ?? null,
         now,
       );
     }
     if (card.waterMl !== null && card.waterMl > 0) {
       await db.runAsync(
-        'INSERT INTO water_entries (date, ml, created_at) VALUES (?, ?, ?)',
+        'INSERT INTO water_entries (date, ml, chat_message_id, created_at) VALUES (?, ?, ?, ?)',
         opts.date,
         card.waterMl,
+        opts.chatMessageId ?? null,
         now,
       );
+    }
+  });
+}
+
+/** Removes everything a chat card saved (used by "Edit" and "Delete" on a saved card). */
+export async function deleteEntriesForMessage(chatMessageId: number): Promise<void> {
+  const db = await getDb();
+  await db.withTransactionAsync(async () => {
+    for (const table of ['food_entries', 'exercise_entries', 'weight_entries', 'water_entries']) {
+      await db.runAsync(`DELETE FROM ${table} WHERE chat_message_id = ?`, chatMessageId);
     }
   });
 }

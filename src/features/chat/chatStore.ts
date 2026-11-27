@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import { createAIClient } from '@/ai';
 import { AIError, userMessage } from '@/ai/errors';
 import {
+  deleteMessage,
   insertMessage,
   listPendingMessages,
   listRecentMessages,
@@ -11,9 +12,10 @@ import {
   type AssistantPayload,
   type ChatMessage,
 } from '@/db/chatRepo';
-import { getDailyTotals, saveCard, type DailyTotals } from '@/db/logRepo';
+import { deleteEntriesForMessage, getDailyTotals, saveCard, type DailyTotals } from '@/db/logRepo';
 import { getLatestWeightKg, getProfile, getTargetsFor } from '@/db/profileRepo';
 import { mergeMessages } from '@/features/chat/mergeMessages';
+import { isStalePending, STALE_ERROR } from '@/features/chat/queuePolicy';
 import { buildHistory, buildPromptContext } from '@/features/chat/buildRequest';
 import {
   blankFood,
@@ -53,11 +55,19 @@ interface ChatState {
   saveCard: (assistantId: number) => Promise<void>;
   discardCard: (assistantId: number) => Promise<void>;
   restoreCard: (assistantId: number) => Promise<void>;
+  /** Saved card → removes its log entries and makes it editable again. */
+  unsaveCard: (assistantId: number) => Promise<void>;
+  /** Saved card → removes its log entries and marks it discarded. */
+  deleteSavedCard: (assistantId: number) => Promise<void>;
+  /** Deletes a user message that failed or is waiting (e.g. repeated attempts). */
+  removeMessage: (userMessageId: number) => Promise<void>;
   /** Adds an empty editable card for manual entry (e.g. after a malformed AI reply). */
   addManualCard: (afterUserMessageId?: number) => Promise<void>;
 }
 
 let queueRunning = false;
+/** Messages the user explicitly retried: sent even if old. */
+const forcedIds = new Set<number>();
 const persistTimers = new Map<number, ReturnType<typeof setTimeout>>();
 
 export const useChatStore = create<ChatState>((set, get) => {
@@ -186,12 +196,12 @@ export const useChatStore = create<ChatState>((set, get) => {
     retry: async (id) => {
       const m = get().messages.find((x) => x.id === id);
       if (!m) return;
+      forcedIds.add(id);
       await updateMessage(id, { status: 'pending', error: null });
       patchMessage(id, { status: 'pending', error: null });
       await get().processQueue();
     },
 
-    /** Sends queued messages one at a time, oldest first. Safe to call repeatedly. */
     /**
      * Sends waiting messages one at a time, oldest first. Every user message starts as
      * "pending" (= awaiting a reply); it becomes "sent" once answered, stays "pending" with an
@@ -204,6 +214,11 @@ export const useChatStore = create<ChatState>((set, get) => {
         for (;;) {
           const next = get().messages.find((m) => m.role === 'user' && m.status === 'pending');
           if (!next) break;
+          if (!forcedIds.has(next.id) && isStalePending(next)) {
+            await updateMessage(next.id, { status: 'failed', error: STALE_ERROR });
+            patchMessage(next.id, { status: 'failed', error: STALE_ERROR });
+            continue;
+          }
           if (!(await onlineNow())) {
             const error = 'Waiting for internet… will send automatically.';
             await updateMessage(next.id, { error });
@@ -211,6 +226,7 @@ export const useChatStore = create<ChatState>((set, get) => {
             break;
           }
           await analyseMessage(next);
+          forcedIds.delete(next.id);
           if (get().messages.find((m) => m.id === next.id)?.status === 'pending') break; // still offline
         }
       } finally {
@@ -247,6 +263,27 @@ export const useChatStore = create<ChatState>((set, get) => {
     discardCard: async (id) => {
       await updateMessage(id, { cardState: 'discarded' });
       patchMessage(id, { cardState: 'discarded' });
+    },
+
+    unsaveCard: async (id) => {
+      await deleteEntriesForMessage(id);
+      await updateMessage(id, { cardState: 'draft' });
+      patchMessage(id, { cardState: 'draft' });
+      await get().refreshTotals();
+    },
+
+    deleteSavedCard: async (id) => {
+      await deleteEntriesForMessage(id);
+      await updateMessage(id, { cardState: 'discarded' });
+      patchMessage(id, { cardState: 'discarded' });
+      await get().refreshTotals();
+    },
+
+    removeMessage: async (id) => {
+      if (get().thinkingFor === id) return;
+      forcedIds.delete(id);
+      await deleteMessage(id);
+      set((s) => ({ messages: s.messages.filter((m) => m.id !== id) }));
     },
 
     restoreCard: async (id) => {

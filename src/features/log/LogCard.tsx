@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import type { MealType } from '@/ai/schema';
 import { AppText } from '@/components/AppText';
@@ -44,6 +44,10 @@ interface LogCardProps {
   onSave: () => void;
   onDiscard: () => void;
   onRestore: () => void;
+  /** Saved card: take the entries out of the log and edit the card again. */
+  onEditSaved?: () => void;
+  /** Saved card: remove the entries from the log. */
+  onDeleteSaved?: () => void;
 }
 
 function ConfidenceDot({ level }: { level: DraftFood['confidence'] }) {
@@ -68,6 +72,8 @@ export function LogCard({
   onSave,
   onDiscard,
   onRestore,
+  onEditSaved,
+  onDeleteSaved,
 }: LogCardProps) {
   const { colors } = useAppTheme();
   const [editing, setEditing] = useState<{ item: DraftFood; isNew: boolean } | null>(null);
@@ -140,6 +146,34 @@ export function LogCard({
           <AppText variant="caption" tone="accent" style={styles.bold}>
             {card.foods.length > 0 ? `Saved to ${MEAL_LABEL[card.mealType]}` : 'Saved'}
           </AppText>
+          <View style={styles.flex} />
+          {onEditSaved ? (
+            <Pressable
+              onPress={onEditSaved}
+              accessibilityRole="button"
+              accessibilityLabel="Edit this saved entry"
+              hitSlop={8}>
+              <AppText variant="caption" tone="accent" style={styles.bold}>
+                Edit
+              </AppText>
+            </Pressable>
+          ) : null}
+          {onDeleteSaved ? (
+            <Pressable
+              onPress={() =>
+                Alert.alert('Delete these entries?', 'They will be removed from today’s log.', [
+                  { text: 'Cancel', style: 'cancel' },
+                  { text: 'Delete', style: 'destructive', onPress: onDeleteSaved },
+                ])
+              }
+              accessibilityRole="button"
+              accessibilityLabel="Delete this saved entry"
+              hitSlop={8}>
+              <AppText variant="caption" tone="danger" style={styles.bold}>
+                Delete
+              </AppText>
+            </Pressable>
+          ) : null}
         </View>
       ) : null}
 
@@ -378,7 +412,7 @@ const styles = StyleSheet.create({
     padding: spacing.sm,
     gap: spacing.sm,
   },
-  savedBadge: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  savedBadge: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   item: { gap: 2, paddingVertical: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth },
   itemTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   itemMeta: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

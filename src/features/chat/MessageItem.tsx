@@ -14,6 +14,7 @@ function UserStatus({ m }: { m: ChatMessage }) {
   const { colors } = useAppTheme();
   const retry = useChatStore((s) => s.retry);
   const addManualCard = useChatStore((s) => s.addManualCard);
+  const removeMessage = useChatStore((s) => s.removeMessage);
   const thinking = useChatStore((s) => s.thinkingFor === m.id);
 
   if (m.status === 'sent' || thinking) return null;
@@ -23,9 +24,14 @@ function UserStatus({ m }: { m: ChatMessage }) {
     return (
       <View style={styles.status} accessibilityLiveRegion="polite">
         <Ionicons name="cloud-offline-outline" size={14} color={colors.textSecondary} />
-        <AppText variant="caption" tone="secondary">
+        <AppText variant="caption" tone="secondary" style={styles.shrink}>
           Pending · {m.error}
         </AppText>
+        <Pressable onPress={() => void removeMessage(m.id)} accessibilityRole="button" hitSlop={8}>
+          <AppText variant="caption" tone="accent" style={styles.bold}>
+            Remove
+          </AppText>
+        </Pressable>
       </View>
     );
   }
@@ -50,6 +56,11 @@ function UserStatus({ m }: { m: ChatMessage }) {
             Enter manually
           </AppText>
         </Pressable>
+        <Pressable onPress={() => void removeMessage(m.id)} accessibilityRole="button" hitSlop={8}>
+          <AppText variant="caption" tone="accent" style={styles.bold}>
+            Remove
+          </AppText>
+        </Pressable>
         {keyProblem ? (
           <Pressable
             onPress={() => router.navigate('/settings')}
@@ -71,6 +82,8 @@ function MessageItemInner({ m }: { m: ChatMessage }) {
   const saveCard = useChatStore((s) => s.saveCard);
   const discardCard = useChatStore((s) => s.discardCard);
   const restoreCard = useChatStore((s) => s.restoreCard);
+  const unsaveCard = useChatStore((s) => s.unsaveCard);
+  const deleteSavedCard = useChatStore((s) => s.deleteSavedCard);
 
   if (m.role === 'user') {
     return (
@@ -104,6 +117,8 @@ function MessageItemInner({ m }: { m: ChatMessage }) {
           onSave={() => saveCard(m.id)}
           onDiscard={() => void discardCard(m.id)}
           onRestore={() => void restoreCard(m.id)}
+          onEditSaved={() => void unsaveCard(m.id)}
+          onDeleteSaved={() => void deleteSavedCard(m.id)}
         />
       ) : null}
       {m.payload && m.payload.usedModel !== 'manual' && m.cardState === 'draft' ? (
@@ -138,4 +153,5 @@ const styles = StyleSheet.create({
   failedBox: { alignItems: 'flex-end', gap: spacing.xs, maxWidth: '85%' },
   statusActions: { flexDirection: 'row', gap: spacing.lg },
   bold: { fontWeight: '600' },
+  shrink: { flexShrink: 1 },
 });
