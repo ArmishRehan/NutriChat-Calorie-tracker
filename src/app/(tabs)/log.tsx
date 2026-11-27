@@ -12,7 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
 import { EmptyState } from '@/components/EmptyState';
-import type { ChatMessage } from '@/db/chatRepo';
+import { buildChatRows, type ChatRow } from '@/features/chat/chatRows';
 import { useChatStore } from '@/features/chat/chatStore';
 import { MessageItem } from '@/features/chat/MessageItem';
 import { TypingIndicator } from '@/features/chat/TypingIndicator';
@@ -21,8 +21,7 @@ import { useAppTheme } from '@/theme/useAppTheme';
 import { fromDateKey, toDateKey } from '@/utils/date';
 import { fmtKcal } from '@/utils/format';
 
-type Row =
-  { kind: 'day'; key: string; date: string } | { kind: 'msg'; key: string; m: ChatMessage };
+type Row = ChatRow;
 
 function dayLabel(date: string): string {
   const today = toDateKey();
@@ -84,18 +83,7 @@ export default function LogScreen() {
   }, [loaded, load]);
 
   // Newest first for an inverted list (keeps the latest message pinned above the input).
-  const rows = useMemo<Row[]>(() => {
-    const out: Row[] = [];
-    let lastDate: string | null = null;
-    for (const m of messages) {
-      if (m.date !== lastDate) {
-        out.push({ kind: 'day', key: `day-${m.date}-${m.id}`, date: m.date });
-        lastDate = m.date;
-      }
-      out.push({ kind: 'msg', key: `m-${m.id}`, m });
-    }
-    return out.reverse();
-  }, [messages]);
+  const rows = useMemo(() => buildChatRows(messages), [messages]);
 
   const submit = (value = text) => {
     if (!value.trim()) return;
