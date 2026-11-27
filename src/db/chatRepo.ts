@@ -108,7 +108,7 @@ export async function insertMessage(m: {
 
 export async function updateMessage(
   id: number,
-  patch: Partial<Pick<ChatMessage, 'status' | 'cardState' | 'error' | 'payload'>>,
+  patch: Partial<Pick<ChatMessage, 'status' | 'cardState' | 'error' | 'payload' | 'date'>>,
 ): Promise<void> {
   const db = await getDb();
   const sets: string[] = [];
@@ -116,6 +116,10 @@ export async function updateMessage(
   if (patch.status !== undefined) {
     sets.push('status = ?');
     args.push(patch.status);
+  }
+  if (patch.date !== undefined) {
+    sets.push('date = ?');
+    args.push(patch.date);
   }
   if (patch.cardState !== undefined) {
     sets.push('card_state = ?');

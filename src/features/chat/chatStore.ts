@@ -1,4 +1,5 @@
 import NetInfo from '@react-native-community/netinfo';
+import { Alert } from 'react-native';
 import { create } from 'zustand';
 
 import { createAIClient } from '@/ai';
@@ -15,7 +16,12 @@ import {
 import { deleteEntriesForMessage, getDailyTotals, saveCard, type DailyTotals } from '@/db/logRepo';
 import { getLatestWeightKg, getProfile, getTargetsFor } from '@/db/profileRepo';
 import { mergeMessages } from '@/features/chat/mergeMessages';
-import { isStalePending, STALE_ERROR } from '@/features/chat/queuePolicy';
+import {
+  isStalePending,
+  replyDateFor,
+  saveDateFor,
+  STALE_ERROR,
+} from '@/features/chat/queuePolicy';
 import { buildHistory, buildPromptContext } from '@/features/chat/buildRequest';
 import {
   blankFood,
@@ -90,7 +96,7 @@ export const useChatStore = create<ChatState>((set, get) => {
     patchMessage(userMsg.id, { error: null });
     try {
       const now = new Date();
-      const date = userMsg.date;
+      const date = replyDateFor(userMsg, now);
       const [profile, weightKg, targets, today] = await Promise.all([
         getProfile(),
         getLatestWeightKg(date),
@@ -254,9 +260,22 @@ export const useChatStore = create<ChatState>((set, get) => {
       const m = get().messages.find((x) => x.id === id);
       if (!m?.payload || m.cardState !== 'draft') return;
       clearTimeout(persistTimers.get(id));
-      await saveCard(m.payload.card, { date: m.date, source: 'ai_text', chatMessageId: id });
-      await updateMessage(id, { cardState: 'saved', payload: m.payload });
-      patchMessage(id, { cardState: 'saved' });
+      const date = saveDateFor(m);
+      const source = m.payload.usedModel === 'manual' ? 'manual' : 'ai_text';
+      try {
+        await saveCard(m.payload.card, { date, source, chatMessageId: id });
+        await updateMessage(id, { cardState: 'saved', payload: m.payload, date });
+        patchMessage(id, { cardState: 'saved', date });
+      } catch (err) {
+        console.error('save failed', err);
+        Alert.alert(
+          'Could not save',
+          `Nothing was logged. Please try again.
+
+${err instanceof Error ? err.message : String(err)}`,
+        );
+        return;
+      }
       await get().refreshTotals();
     },
 
