@@ -6,7 +6,10 @@ import { GEMINI } from '@/config';
 
 export interface GeminiClientOptions {
   apiKey: string;
+  /** Preferred model. */
   modelId: string;
+  /** Tried in order when the preferred model is overloaded, times out or is unavailable. */
+  fallbackModelIds?: string[];
   /** Called once per HTTP attempt (for the local daily request counter). */
   onRequest?: () => void;
   onRetry?: (err: AIError, attempt: number, delayMs: number) => void;
@@ -27,8 +30,18 @@ export class GeminiClient implements NutritionAI {
     return this.opts.modelId;
   }
 
+  /** Preferred model first, then fallbacks, de-duplicated. */
+  get modelChain(): string[] {
+    return [...new Set([this.opts.modelId, ...(this.opts.fallbackModelIds ?? [])])].filter(
+      (m) => m.trim() !== '',
+    );
+  }
+
   /** One HTTP call, no retries. Throws AIError. */
-  private async createOnce(body: CreateInteractionRequest): Promise<InteractionResponse> {
+  private async createOnce(
+    body: CreateInteractionRequest,
+    timeoutMs: number = GEMINI.requestTimeoutMs,
+  ): Promise<InteractionResponse> {
     const doFetch = this.opts.fetchImpl ?? fetch;
     const controller = new AbortController();
     // Track the timeout ourselves: expo/fetch (the global fetch since SDK 58) reports an abort as
@@ -38,7 +51,7 @@ export class GeminiClient implements NutritionAI {
     const timer = setTimeout(() => {
       timedOut = true;
       controller.abort();
-    }, GEMINI.requestTimeoutMs);
+    }, timeoutMs);
     this.opts.onRequest?.();
 
     let res: Response;
@@ -61,7 +74,7 @@ export class GeminiClient implements NutritionAI {
       if (timedOut) {
         throw new AIError(
           'timeout',
-          `Gemini didn't answer within ${GEMINI.requestTimeoutMs / 1000} s.`,
+          `${body.model} didn't answer within ${timeoutMs / 1000} s.`,
           undefined,
           'timeout',
           detail,
@@ -86,24 +99,71 @@ export class GeminiClient implements NutritionAI {
     return json as InteractionResponse;
   }
 
-  /** Calls the API with exponential backoff on rate limits / 5xx (max GEMINI.maxAttempts). */
+  /**
+   * Sends the request down the model chain: on an overloaded (503), timed-out, rate-limited,
+   * quota-exhausted or unknown model it moves straight to the next model (free-tier limits are
+   * per model). If the whole chain fails with a temporary error, the chain is retried with
+   * exponential backoff, up to GEMINI.maxAttempts rounds.
+   */
   async createInteraction(
     body: Omit<CreateInteractionRequest, 'model'>,
-  ): Promise<InteractionResponse> {
-    return withRetry(() => this.createOnce({ model: this.opts.modelId, ...body }), {
-      maxAttempts: GEMINI.maxAttempts,
-      shouldRetry: (err) => err instanceof AIError && err.retryable,
-      sleep: this.opts.sleep,
-      onRetry: (err, attempt, delay) => this.opts.onRetry?.(err as AIError, attempt, delay),
-    });
+    options: { timeoutMs?: number } = {},
+  ): Promise<InteractionResponse & { usedModel: string }> {
+    const chain = this.modelChain;
+    return withRetry(
+      async () => {
+        let lastError: AIError | null = null;
+        for (const model of chain) {
+          try {
+            const res = await this.createOnce({ model, ...body }, options.timeoutMs);
+            return { ...res, usedModel: model };
+          } catch (err) {
+            if (!(err instanceof AIError) || !shouldFallBack(err)) throw err;
+            lastError = err;
+          }
+        }
+        throw lastError ?? new AIError('unknown', 'No Gemini model configured.');
+      },
+      {
+        maxAttempts: GEMINI.maxAttempts,
+        shouldRetry: (err) => err instanceof AIError && err.retryable,
+        sleep: this.opts.sleep,
+        onRetry: (err, attempt, delay) => this.opts.onRetry?.(err as AIError, attempt, delay),
+      },
+    );
   }
 
   async testConnection(): Promise<ConnectionTestResult> {
     const started = Date.now();
-    await this.createInteraction({
-      input: 'Reply with the single word OK.',
-      generation_config: { thinking_level: 'low', max_output_tokens: 256 },
-    });
-    return { ok: true, modelId: this.opts.modelId, latencyMs: Date.now() - started };
+    const res = await this.createInteraction(
+      {
+        input: 'Reply with the single word OK.',
+        generation_config: { thinking_level: 'low', max_output_tokens: 256 },
+      },
+      { timeoutMs: GEMINI.testTimeoutMs },
+    );
+    return {
+      ok: true,
+      modelId: res.usedModel,
+      preferredModelId: this.opts.modelId,
+      latencyMs: Date.now() - started,
+    };
+  }
+}
+
+/** Errors that another model might not have. Invalid key, safety blocks etc. are final. */
+function shouldFallBack(err: AIError): boolean {
+  switch (err.kind) {
+    case 'server':
+    case 'timeout':
+    case 'rate_limited':
+    case 'quota_exceeded':
+    case 'model_not_found':
+      return true;
+    case 'bad_request':
+      // e.g. a fallback model rejecting a generation_config option it doesn't support
+      return /thinking|not supported|unsupported/i.test(err.message);
+    default:
+      return false;
   }
 }

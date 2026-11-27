@@ -12,6 +12,7 @@ import {
 } from '@/ai/apiKeyStore';
 import { checkReachability, explainReachability } from '@/ai/connectivity';
 import { AIError, userMessage } from '@/ai/errors';
+import type { ConnectionTestResult } from '@/ai/NutritionAI';
 import { AppText } from '@/components/AppText';
 import { Banner } from '@/components/Banner';
 import { Button } from '@/components/Button';
@@ -51,6 +52,13 @@ Google says: ${err.message}`
     return `${userMessage(err)}${google}`;
   }
   return err instanceof Error ? err.message : String(err);
+}
+
+function connectedText(r: ConnectionTestResult): string {
+  const secs = (r.latencyMs / 1000).toFixed(1);
+  return r.modelId === r.preferredModelId
+    ? `Connected to ${r.modelId} in ${secs} s.`
+    : `Connected in ${secs} s. ${r.preferredModelId} is busy right now, so ${r.modelId} answered — the app switches automatically.`;
 }
 
 interface ApiKeyPanelProps {
@@ -104,7 +112,7 @@ export function ApiKeyPanel({ onSaved }: ApiKeyPanelProps) {
       await setApiKey(candidate);
       setStatus({
         kind: 'ok',
-        message: `Connected to ${r.modelId} in ${(r.latencyMs / 1000).toFixed(1)} s. Key saved.`,
+        message: `${connectedText(r)} Key saved.`,
       });
       setInput('');
       await refresh();
@@ -129,7 +137,7 @@ export function ApiKeyPanel({ onSaved }: ApiKeyPanelProps) {
       const r = await client.testConnection();
       setStatus({
         kind: 'ok',
-        message: `Connected to ${r.modelId} in ${(r.latencyMs / 1000).toFixed(1)} s.`,
+        message: connectedText(r),
       });
     } catch (err) {
       setStatus({ kind: 'error', message: await describe(err) });

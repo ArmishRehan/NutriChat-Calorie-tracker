@@ -34,6 +34,9 @@ function ModelSettings() {
   const setPhotoModelId = useSettingsStore((s) => s.setPhotoModelId);
   const [text, setText] = useState(modelId);
   const [photo, setPhoto] = useState(photoModelId ?? '');
+  const fallbackModelIds = useSettingsStore((s) => s.fallbackModelIds);
+  const setFallbackModelIds = useSettingsStore((s) => s.setFallbackModelIds);
+  const [fallbacks, setFallbacks] = useState(fallbackModelIds.join(', '));
 
   return (
     <>
@@ -47,6 +50,15 @@ function ModelSettings() {
         autoCapitalize="none"
         autoCorrect={false}
         hint={`Default: ${GEMINI.defaultModelId}. Empty = default.`}
+      />
+      <TextField
+        label="Fallback models (comma-separated)"
+        value={fallbacks}
+        onChangeText={setFallbacks}
+        onEndEditing={() => void setFallbackModelIds(fallbacks.split(','))}
+        autoCapitalize="none"
+        autoCorrect={false}
+        hint={`Used automatically when the main model is busy. Default: ${GEMINI.defaultFallbackModelIds.join(', ')}`}
       />
       <TextField
         label="Photo model (accurate mode, optional)"

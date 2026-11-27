@@ -1,4 +1,4 @@
-import { AIError } from '@/ai/errors';
+import { AIError, userMessage } from '@/ai/errors';
 import { GeminiClient } from '@/ai/gemini/GeminiClient';
 import { extractOutputText } from '@/ai/gemini/interactions';
 
@@ -114,11 +114,11 @@ describe('GeminiClient', () => {
         })) as unknown as typeof fetch;
       const client = new GeminiClient({ apiKey: 'k', modelId: 'm', fetchImpl });
       const pending = client.testConnection().catch((x: unknown) => x);
-      await jest.advanceTimersByTimeAsync(45_000);
+      await jest.advanceTimersByTimeAsync(20_000);
       const e = (await pending) as AIError;
       expect(e).toBeInstanceOf(AIError);
       expect(e.kind).toBe('timeout');
-      expect(e.detail).toMatch(/Fetch request has been canceled \(after 45\.0 s\)/);
+      expect(e.detail).toMatch(/Fetch request has been canceled \(after 20\.0 s\)/);
     } finally {
       jest.useRealTimers();
     }
@@ -150,5 +150,83 @@ describe('extractOutputText', () => {
         ],
       }),
     ).toBe('{"a":1}');
+  });
+});
+
+describe('GeminiClient model fallback', () => {
+  /** Real body from gemini-3.8-flash under load (Nov 2026). */
+  const OVERLOADED = {
+    error: {
+      message:
+        'gemini-3.8-flash is currently experiencing high demand, spikes in demand are usually temporary. Please try again later.',
+      code: 'service_unavailable',
+    },
+  };
+
+  function chainClient(handler: (model: string) => Response) {
+    const models: string[] = [];
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      const { model } = JSON.parse(init.body as string) as { model: string };
+      models.push(model);
+      return handler(model);
+    }) as unknown as typeof fetch;
+    const client = new GeminiClient({
+      apiKey: 'k',
+      modelId: 'gemini-3.8-flash',
+      fallbackModelIds: ['gemini-3.6-flash', 'gemini-3.5-flash-lite'],
+      fetchImpl,
+      sleep: async () => undefined,
+    });
+    return { client, models };
+  }
+
+  it('falls back when the preferred model is overloaded and reports who answered', async () => {
+    const { client, models } = chainClient((m) =>
+      m === 'gemini-3.8-flash' ? response(503, OVERLOADED) : response(200, OK_BODY),
+    );
+    const r = await client.testConnection();
+    expect(models).toEqual(['gemini-3.8-flash', 'gemini-3.6-flash']);
+    expect(r.modelId).toBe('gemini-3.6-flash');
+    expect(r.preferredModelId).toBe('gemini-3.8-flash');
+  });
+
+  it('walks the whole chain', async () => {
+    const { client, models } = chainClient((m) =>
+      m === 'gemini-3.5-flash-lite' ? response(200, OK_BODY) : response(503, OVERLOADED),
+    );
+    await expect(client.testConnection()).resolves.toMatchObject({
+      modelId: 'gemini-3.5-flash-lite',
+    });
+    expect(models).toHaveLength(3);
+  });
+
+  it('falls back on per-model rate limits and unknown models', async () => {
+    const { client, models } = chainClient((m) =>
+      m === 'gemini-3.8-flash'
+        ? response(429, { error: { code: 'rate_limit_exceeded', message: 'x' } })
+        : m === 'gemini-3.6-flash'
+          ? response(404, { error: { code: 'model_not_found', message: 'x' } })
+          : response(200, OK_BODY),
+    );
+    await expect(client.testConnection()).resolves.toMatchObject({
+      modelId: 'gemini-3.5-flash-lite',
+    });
+    expect(models).toHaveLength(3);
+  });
+
+  it('does not fall back on an invalid key', async () => {
+    const { client, models } = chainClient(() =>
+      response(401, { error: { code: 'authentication', message: 'bad key' } }),
+    );
+    await expect(client.testConnection()).rejects.toMatchObject({ kind: 'invalid_key' });
+    expect(models).toEqual(['gemini-3.8-flash']);
+  });
+
+  it('retries the whole chain (3 rounds) when every model is overloaded', async () => {
+    const { client, models } = chainClient(() => response(503, OVERLOADED));
+    const e = (await client.testConnection().catch((x: unknown) => x)) as AIError;
+    expect(e.kind).toBe('server');
+    expect(models).toHaveLength(9);
+    expect(userMessage(e)).toMatch(/busy right now/);
   });
 });

@@ -11,10 +11,11 @@ import { useSettingsStore } from '@/stores/settingsStore';
 export async function createAIClient(apiKey?: string): Promise<GeminiClient> {
   const key = apiKey ?? (await getApiKey());
   if (!key) throw new AIError('invalid_key', 'No Gemini API key saved yet.');
-  const { modelId } = useSettingsStore.getState();
+  const { modelId, fallbackModelIds } = useSettingsStore.getState();
   return new GeminiClient({
     apiKey: key,
     modelId,
+    fallbackModelIds,
     onRequest: () => {
       incrementApiUsage().catch((err: unknown) => console.warn('usage counter failed', err));
     },

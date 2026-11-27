@@ -23,12 +23,15 @@ interface SettingsState {
   modelId: string;
   /** Optional "accurate mode" model for photos; null = same as modelId. */
   photoModelId: string | null;
+  /** Tried in order when the preferred model is busy or failing. */
+  fallbackModelIds: string[];
   units: Units;
   hydrate: () => Promise<void>;
   setTheme: (theme: ThemePreference) => Promise<void>;
   setOnboardingComplete: (done: boolean) => Promise<void>;
   setModelId: (id: string) => Promise<void>;
   setPhotoModelId: (id: string | null) => Promise<void>;
+  setFallbackModelIds: (ids: string[]) => Promise<void>;
   setUnits: (patch: Partial<Units>) => Promise<void>;
 }
 
@@ -42,6 +45,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   onboardingComplete: false,
   modelId: GEMINI.defaultModelId,
   photoModelId: null,
+  fallbackModelIds: GEMINI.defaultFallbackModelIds,
   units: DEFAULT_UNITS,
 
   hydrate: async () => {
@@ -60,6 +64,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         typeof all.photoModelId === 'string' && all.photoModelId.trim()
           ? all.photoModelId.trim()
           : null,
+      fallbackModelIds: Array.isArray(all.fallbackModelIds)
+        ? all.fallbackModelIds.filter((m): m is string => typeof m === 'string' && m.trim() !== '')
+        : GEMINI.defaultFallbackModelIds,
       units: {
         weight: pick<WeightUnit>(storedUnits.weight, ['kg', 'lb'], 'kg'),
         height: pick<HeightUnit>(storedUnits.height, ['cm', 'ft'], 'cm'),
@@ -88,6 +95,12 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     const photoModelId = id?.trim() ? id.trim() : null;
     set({ photoModelId });
     await setSetting('photoModelId', photoModelId ?? '');
+  },
+
+  setFallbackModelIds: async (ids) => {
+    const fallbackModelIds = ids.map((m) => m.trim()).filter(Boolean);
+    set({ fallbackModelIds });
+    await setSetting('fallbackModelIds', fallbackModelIds);
   },
 
   setUnits: async (patch) => {

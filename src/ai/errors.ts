@@ -52,7 +52,9 @@ export function userMessage(err: AIError): string {
     case 'bad_request':
       return `Request rejected by Gemini: ${err.message}`;
     case 'server':
-      return 'Gemini is having problems right now. Try again shortly.';
+      return /demand|overloaded|unavailable/i.test(err.message)
+        ? 'All Gemini models are busy right now (high demand). Try again in a minute.'
+        : 'Gemini is having problems right now. Try again shortly.';
     default:
       return `Something went wrong: ${err.message}`;
   }

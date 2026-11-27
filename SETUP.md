@@ -57,7 +57,11 @@ Do this only if you hit the free limits or want the privacy of the paid tier.
 
 ### Changing the model
 
-**Settings → Gemini AI → Model ID.** Leave it empty for the default (`gemini-3.8-flash`). The
+**Settings → Gemini AI → Model ID.** Leave it empty for the default (`gemini-3.8-flash`).
+
+New models are often overloaded right after launch (Google returns 503 “high demand”). The app
+then automatically tries the **fallback models** (default `gemini-3.6-flash`, then
+`gemini-3.5-flash-lite`, both free-tier) — editable in the same screen. The
 optional _Photo model_ lets you use a stronger model just for photos. The default lives in
 `src/config.ts`. Current model IDs: https://ai.google.dev/gemini-api/docs/models
 

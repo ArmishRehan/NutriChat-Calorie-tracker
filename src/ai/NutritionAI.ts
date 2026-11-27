@@ -5,7 +5,9 @@
  */
 export interface ConnectionTestResult {
   ok: true;
+  /** The model that actually answered (may be a fallback). */
   modelId: string;
+  preferredModelId: string;
   latencyMs: number;
 }
 
