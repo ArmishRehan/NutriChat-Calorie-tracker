@@ -1,4 +1,11 @@
-import { addDays, fromDateKey, isDateKey, toDateKey } from '@/utils/date';
+import {
+  addDays,
+  fromDateKey,
+  isDateKey,
+  logDayFor,
+  relativeDayLabel,
+  toDateKey,
+} from '@/utils/date';
 
 describe('date utils', () => {
   it('formats a local date key with zero padding', () => {
@@ -23,5 +30,19 @@ describe('date utils', () => {
 
   it('throws on an invalid key', () => {
     expect(() => fromDateKey('nope')).toThrow('Invalid date key');
+  });
+});
+
+describe('log day (New day starts at)', () => {
+  it('counts a 01:30 snack as the previous day when the day starts at 4 AM', () => {
+    expect(logDayFor(new Date(2026, 10, 28, 1, 30), 4)).toBe('2026-11-27');
+    expect(logDayFor(new Date(2026, 10, 28, 4, 0), 4)).toBe('2026-11-28');
+  });
+  it('midnight setting behaves like the calendar', () => {
+    expect(logDayFor(new Date(2026, 10, 28, 0, 10), 0)).toBe('2026-11-28');
+  });
+  it('labels days relative to the log day', () => {
+    expect(relativeDayLabel('2026-11-28', '2026-11-28')).toBe('Today');
+    expect(relativeDayLabel('2026-11-27', '2026-11-28')).toBe('Yesterday');
   });
 });

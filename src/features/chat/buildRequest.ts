@@ -4,6 +4,7 @@ import type { ChatMessage } from '@/db/chatRepo';
 import type { DailyTotals } from '@/db/logRepo';
 import { cardToAIJson } from '@/features/log/draft';
 import { ageOn } from '@/features/profile/calc';
+import { fromDateKey, type DateKey } from '@/utils/date';
 import type { NutritionTargets, Profile } from '@/features/profile/types';
 
 export const HISTORY_TURNS = 6;
@@ -75,14 +76,25 @@ function summaryJson(m: ChatMessage): string {
 
 export function buildPromptContext(args: {
   now: Date;
+  /** The day the message is logged to. */
+  logDay: DateKey;
+  /** The user's current log day (honours "New day starts at"). */
+  currentDay: DateKey;
   profile: Profile | null;
   weightKg: number | null;
   targets: NutritionTargets | null;
   today: DailyTotals;
   draftOpen: boolean;
 }): PromptContext {
-  const { now, profile, weightKg, targets, today, draftOpen } = args;
+  const { now, logDay, currentDay, profile, weightKg, targets, today, draftOpen } = args;
   return {
+    logDayText: fromDateKey(logDay).toLocaleDateString('en-GB', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    }),
+    pastDay: logDay < currentDay,
     nowText: now.toLocaleString('en-GB', {
       weekday: 'short',
       day: 'numeric',

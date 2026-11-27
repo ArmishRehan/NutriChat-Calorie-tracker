@@ -7,22 +7,17 @@ import { AIError, userMessage } from '@/ai/errors';
 import {
   deleteMessage,
   insertMessage,
+  listMessagesForDate,
   listPendingMessages,
-  listRecentMessages,
   updateMessage,
   type AssistantPayload,
   type ChatMessage,
 } from '@/db/chatRepo';
 import { deleteEntriesForMessage, getDailyTotals, saveCard, type DailyTotals } from '@/db/logRepo';
 import { getLatestWeightKg, getProfile, getTargetsFor } from '@/db/profileRepo';
-import { mergeMessages } from '@/features/chat/mergeMessages';
-import {
-  isStalePending,
-  replyDateFor,
-  saveDateFor,
-  STALE_ERROR,
-} from '@/features/chat/queuePolicy';
 import { buildHistory, buildPromptContext } from '@/features/chat/buildRequest';
+import { mergeMessages } from '@/features/chat/mergeMessages';
+import { isStalePending, STALE_ERROR } from '@/features/chat/queuePolicy';
 import {
   blankFood,
   cardFromAnalysis,
@@ -32,8 +27,9 @@ import {
   type DraftCard,
 } from '@/features/log/draft';
 import type { NutritionTargets } from '@/features/profile/types';
+import { appToday } from '@/stores/appDay';
 import { useSettingsStore } from '@/stores/settingsStore';
-import { toDateKey } from '@/utils/date';
+import type { DateKey } from '@/utils/date';
 
 const EMPTY_TOTALS: DailyTotals = {
   kcalIn: 0,
@@ -45,14 +41,27 @@ const EMPTY_TOTALS: DailyTotals = {
   waterMl: 0,
 };
 
+/**
+ * One chat per log day. `day` is the day on screen; `messages`, `totals` and `targets` belong
+ * to it. Anything typed is logged to that day, so past days can be filled in or corrected.
+ */
 interface ChatState {
   loaded: boolean;
+  day: DateKey;
+  /** The user's current log day (refreshed on load / focus). */
+  currentDay: DateKey;
+  /** True while the user is on the current day: the screen follows it past the day change. */
+  followToday: boolean;
   messages: ChatMessage[];
   /** id of the user message currently being analysed */
   thinkingFor: number | null;
-  today: DailyTotals;
+  totals: DailyTotals;
   targets: NutritionTargets | null;
   load: () => Promise<void>;
+  /** Show another day's chat. */
+  setDay: (day: DateKey) => Promise<void>;
+  /** If the user was on "today" and the day has changed (or the day-start setting), move on. */
+  syncToday: () => Promise<void>;
   refreshTotals: () => Promise<void>;
   send: (text: string) => Promise<void>;
   retry: (userMessageId: number) => Promise<void>;
@@ -77,9 +86,11 @@ const forcedIds = new Set<number>();
 const persistTimers = new Map<number, ReturnType<typeof setTimeout>>();
 
 export const useChatStore = create<ChatState>((set, get) => {
-  /** Adds or replaces by id — a message can arrive twice (e.g. load() racing with send()). */
-  const upsertMessage = (msg: ChatMessage) =>
+  /** Adds or replaces by id, but only if it belongs to the day on screen. */
+  const upsertMessage = (msg: ChatMessage) => {
+    if (msg.date !== get().day) return;
     set((s) => ({ messages: mergeMessages(s.messages, [msg]) }));
+  };
 
   const patchMessage = (id: number, patch: Partial<ChatMessage>) =>
     set((s) => ({ messages: s.messages.map((m) => (m.id === id ? { ...m, ...patch } : m)) }));
@@ -90,25 +101,54 @@ export const useChatStore = create<ChatState>((set, get) => {
     return st.isConnected !== false && st.isInternetReachable !== false;
   };
 
-  /** Runs the AI for one user message and appends the assistant reply. Never throws. */
+  const loadDay = async (day: DateKey) => {
+    const [messages, totals, targets] = await Promise.all([
+      listMessagesForDate(day),
+      getDailyTotals(day),
+      getTargetsFor(day),
+    ]);
+    if (get().day !== day) return; // the user switched again meanwhile
+    set((s) => ({
+      loaded: true,
+      // Keep anything added while the DB read was in flight, without duplicating it.
+      messages: mergeMessages(
+        messages,
+        s.messages.filter((m) => m.date === day),
+      ),
+      totals,
+      targets,
+    }));
+  };
+
+  /** Runs the AI for one user message and stores the assistant reply. Never throws. */
   const analyseMessage = async (userMsg: ChatMessage): Promise<void> => {
     set({ thinkingFor: userMsg.id });
     patchMessage(userMsg.id, { error: null });
     try {
       const now = new Date();
-      const date = replyDateFor(userMsg, now);
-      const [profile, weightKg, targets, today] = await Promise.all([
+      const date = userMsg.date;
+      const [profile, weightKg, targets, totals, dayMessages] = await Promise.all([
         getProfile(),
         getLatestWeightKg(date),
         getTargetsFor(date),
         getDailyTotals(date),
+        listMessagesForDate(date),
       ]);
-      const { history, draftOpen } = buildHistory(get().messages, userMsg);
+      const { history, draftOpen } = buildHistory(dayMessages, userMsg);
       const client = await createAIClient();
       const result = await client.analyse({
         message: userMsg.text ?? '',
         history,
-        context: buildPromptContext({ now, profile, weightKg, targets, today, draftOpen }),
+        context: buildPromptContext({
+          now,
+          logDay: date,
+          currentDay: appToday(now),
+          profile,
+          weightKg,
+          targets,
+          today: totals,
+          draftOpen,
+        }),
       });
 
       const ai = result.data;
@@ -122,6 +162,7 @@ export const useChatStore = create<ChatState>((set, get) => {
       };
 
       await updateMessage(userMsg.id, { status: 'sent', error: null });
+      patchMessage(userMsg.id, { status: 'sent', error: null });
       const reply = await insertMessage({
         role: 'assistant',
         text: ai.clarifying_question
@@ -132,13 +173,14 @@ export const useChatStore = create<ChatState>((set, get) => {
         date,
       });
 
-      // "Actually 3 roti" → the new card replaces the open draft.
+      // "Actually 3 roti" → the new card replaces that day's open draft.
       if (ai.replaces_draft && hasCard) {
-        const prev = [...get().messages]
+        const prev = [...dayMessages]
           .reverse()
           .find((m) => m.role === 'assistant' && m.cardState === 'draft' && m.id < reply.id);
         if (prev?.payload) {
-          const prevPayload = { ...prev.payload, supersededBy: reply.id };
+          const shown = get().messages.find((m) => m.id === prev.id);
+          const prevPayload = { ...(shown?.payload ?? prev.payload), supersededBy: reply.id };
           await updateMessage(prev.id, { cardState: 'discarded', payload: prevPayload });
           patchMessage(prev.id, { cardState: 'discarded', payload: prevPayload });
         }
@@ -148,7 +190,7 @@ export const useChatStore = create<ChatState>((set, get) => {
 
       const autoSave = useSettingsStore.getState().autoSaveHighConfidence;
       if (hasCard && autoSave && !ai.clarifying_question && isHighConfidence(card)) {
-        await get().saveCard(reply.id);
+        await saveMessageCard(reply);
       }
     } catch (err) {
       const e = err instanceof AIError ? err : null;
@@ -169,32 +211,77 @@ export const useChatStore = create<ChatState>((set, get) => {
     }
   };
 
+  /** Writes a card's entries to its day, then marks it saved. */
+  const saveMessageCard = async (m: ChatMessage): Promise<boolean> => {
+    if (!m.payload) return false;
+    const source = m.payload.usedModel === 'manual' ? 'manual' : 'ai_text';
+    try {
+      await saveCard(m.payload.card, { date: m.date, source, chatMessageId: m.id });
+      await updateMessage(m.id, { cardState: 'saved', payload: m.payload });
+      patchMessage(m.id, { cardState: 'saved' });
+      return true;
+    } catch (err) {
+      console.error('save failed', err);
+      Alert.alert(
+        'Could not save',
+        `Nothing was logged. Please try again.\n\n${err instanceof Error ? err.message : String(err)}`,
+      );
+      return false;
+    }
+  };
+
   return {
     loaded: false,
+    day: appToday(),
+    currentDay: appToday(),
+    followToday: true,
     messages: [],
     thinkingFor: null,
-    today: EMPTY_TOTALS,
+    totals: EMPTY_TOTALS,
     targets: null,
 
     load: async () => {
-      const [messages, today, targets] = await Promise.all([
-        listRecentMessages(),
-        getDailyTotals(toDateKey()),
-        getTargetsFor(),
-      ]);
-      // Keep anything added while the DB read was in flight, without duplicating it.
-      set((s) => ({ loaded: true, messages: mergeMessages(messages, s.messages), today, targets }));
+      const currentDay = appToday();
+      const day = get().followToday ? currentDay : get().day;
+      set(day !== get().day ? { day, currentDay, messages: [] } : { currentDay });
+      await loadDay(day);
+    },
+
+    setDay: async (day) => {
+      const currentDay = appToday();
+      const followToday = day === currentDay;
+      if (day === get().day) {
+        set({ followToday, currentDay });
+        return;
+      }
+      set({ day, currentDay, followToday, messages: [], loaded: false });
+      await loadDay(day);
+    },
+
+    syncToday: async () => {
+      const today = appToday();
+      if (get().currentDay !== today) set({ currentDay: today });
+      if (get().followToday && get().day !== today) {
+        set({ day: today, messages: [], loaded: false });
+        await loadDay(today);
+      }
     },
 
     refreshTotals: async () => {
-      const [today, targets] = await Promise.all([getDailyTotals(toDateKey()), getTargetsFor()]);
-      set({ today, targets });
+      const day = get().day;
+      const [totals, targets] = await Promise.all([getDailyTotals(day), getTargetsFor(day)]);
+      if (get().day === day) set({ totals, targets });
     },
 
     send: async (text) => {
       const trimmed = text.trim();
       if (!trimmed) return;
-      const userMsg = await insertMessage({ role: 'user', text: trimmed, status: 'pending' });
+      const userMsg = await insertMessage({
+        role: 'user',
+        text: trimmed,
+        status: 'pending',
+        date: get().day,
+      });
       upsertMessage(userMsg);
       await get().processQueue();
     },
@@ -209,16 +296,16 @@ export const useChatStore = create<ChatState>((set, get) => {
     },
 
     /**
-     * Sends waiting messages one at a time, oldest first. Every user message starts as
-     * "pending" (= awaiting a reply); it becomes "sent" once answered, stays "pending" with an
-     * error note while offline, or becomes "failed". Safe to call repeatedly.
+     * Sends waiting messages (from any day) one at a time, oldest first. Every user message
+     * starts as "pending"; it becomes "sent" once answered, stays "pending" with a note while
+     * offline, or becomes "failed". Old ones are not sent automatically. Safe to call repeatedly.
      */
     processQueue: async () => {
       if (queueRunning) return;
       queueRunning = true;
       try {
         for (;;) {
-          const next = get().messages.find((m) => m.role === 'user' && m.status === 'pending');
+          const next = (await listPendingMessages()).find((m) => m.role === 'user');
           if (!next) break;
           if (!forcedIds.has(next.id) && isStalePending(next)) {
             await updateMessage(next.id, { status: 'failed', error: STALE_ERROR });
@@ -233,11 +320,13 @@ export const useChatStore = create<ChatState>((set, get) => {
           }
           await analyseMessage(next);
           forcedIds.delete(next.id);
-          if (get().messages.find((m) => m.id === next.id)?.status === 'pending') break; // still offline
+          const stillPending = (await listPendingMessages()).some((m) => m.id === next.id);
+          if (stillPending) break; // offline — tried again on reconnect
         }
       } finally {
         queueRunning = false;
       }
+      await get().refreshTotals();
     },
 
     updateCard: (id, card) => {
@@ -260,23 +349,7 @@ export const useChatStore = create<ChatState>((set, get) => {
       const m = get().messages.find((x) => x.id === id);
       if (!m?.payload || m.cardState !== 'draft') return;
       clearTimeout(persistTimers.get(id));
-      const date = saveDateFor(m);
-      const source = m.payload.usedModel === 'manual' ? 'manual' : 'ai_text';
-      try {
-        await saveCard(m.payload.card, { date, source, chatMessageId: id });
-        await updateMessage(id, { cardState: 'saved', payload: m.payload, date });
-        patchMessage(id, { cardState: 'saved', date });
-      } catch (err) {
-        console.error('save failed', err);
-        Alert.alert(
-          'Could not save',
-          `Nothing was logged. Please try again.
-
-${err instanceof Error ? err.message : String(err)}`,
-        );
-        return;
-      }
-      await get().refreshTotals();
+      if (await saveMessageCard(m)) await get().refreshTotals();
     },
 
     discardCard: async (id) => {
@@ -344,7 +417,7 @@ ${err instanceof Error ? err.message : String(err)}`,
         text: payload.ai.reply_text,
         payload,
         cardState: 'draft',
-        date: user?.date,
+        date: user?.date ?? get().day,
       });
       upsertMessage(reply);
     },
@@ -359,9 +432,4 @@ export function startOfflineQueueWatcher(): () => void {
     if (online && !wasOnline) void useChatStore.getState().processQueue();
     wasOnline = online;
   });
-}
-
-/** For startup: anything left pending from a previous session is retried when online. */
-export async function hasPendingMessages(): Promise<boolean> {
-  return (await listPendingMessages()).length > 0;
 }

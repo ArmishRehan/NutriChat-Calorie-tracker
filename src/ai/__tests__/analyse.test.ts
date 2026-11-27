@@ -52,6 +52,8 @@ const REQ: AnalyseRequest = {
   ],
   context: {
     nowText: 'Fri 27 Nov 2026, 13:05',
+    logDayText: 'Fri 27 Nov 2026',
+    pastDay: false,
     profile: null,
     targets: null,
     today: { kcalIn: 0, kcalOut: 0, proteinG: 0, carbsG: 0, fatG: 0, waterMl: 0 },

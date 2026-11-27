@@ -153,6 +153,16 @@ export async function listRecentMessages(limit = 200): Promise<ChatMessage[]> {
   return rows.reverse().map(fromRow);
 }
 
+/** All messages of one log day, oldest first. */
+export async function listMessagesForDate(date: DateKey): Promise<ChatMessage[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<Row>(
+    'SELECT * FROM chat_messages WHERE date = ? ORDER BY id ASC',
+    date,
+  );
+  return rows.map(fromRow);
+}
+
 export async function listPendingMessages(): Promise<ChatMessage[]> {
   const db = await getDb();
   const rows = await db.getAllAsync<Row>(

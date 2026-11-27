@@ -68,6 +68,10 @@ export function buildFixJsonMessage(error: string): string {
 export interface PromptContext {
   /** Local date/time, e.g. "Wed 25 Nov 2026, 13:42" */
   nowText: string;
+  /** The day being logged, e.g. "Fri 27 Nov". */
+  logDayText: string;
+  /** True when the user is filling in an earlier day (not their current day). */
+  pastDay: boolean;
   profile: {
     sex: string;
     age: number;
@@ -91,7 +95,12 @@ export interface PromptContext {
 
 /** Compact context block prepended to the user's latest message. No name or other PII. */
 export function buildContextBlock(c: PromptContext): string {
-  const lines = [`[Context] Now: ${c.nowText}.`];
+  const lines = [
+    `[Context] Now: ${c.nowText}.`,
+    c.pastDay
+      ? `Logging for an EARLIER day: ${c.logDayText} (the user is filling in or correcting that day).`
+      : `Logging for: ${c.logDayText} (the user's current day; late-night meals after midnight count here).`,
+  ];
   if (c.profile) {
     const p = c.profile;
     lines.push(
@@ -104,7 +113,7 @@ export function buildContextBlock(c: PromptContext): string {
   }
   const d = c.today;
   lines.push(
-    `Logged today so far: ${d.kcalIn} kcal eaten, ${d.kcalOut} kcal exercise, P ${d.proteinG} g, C ${d.carbsG} g, F ${d.fatG} g, water ${d.waterMl} ml.`,
+    `Logged on this day so far: ${d.kcalIn} kcal eaten, ${d.kcalOut} kcal exercise, P ${d.proteinG} g, C ${d.carbsG} g, F ${d.fatG} g, water ${d.waterMl} ml.`,
   );
   lines.push(
     c.draftOpen

@@ -34,3 +34,25 @@ export function addDays(key: DateKey, days: number): DateKey {
 export function nowIso(): string {
   return new Date().toISOString();
 }
+
+/**
+ * The log day for a moment in time when the user's day starts at `dayStartHour` (0–6) instead
+ * of midnight. With 4, a snack at 01:30 on the 28th still belongs to the 27th.
+ */
+export function logDayFor(now: Date, dayStartHour: number): DateKey {
+  const d = new Date(now);
+  d.setHours(d.getHours() - dayStartHour);
+  return toDateKey(d);
+}
+
+/** "Today", "Yesterday" (relative to `today`) or e.g. "Fri 27 Nov". */
+export function relativeDayLabel(date: DateKey, today: DateKey): string {
+  if (date === today) return 'Today';
+  if (date === addDays(today, -1)) return 'Yesterday';
+  if (date === addDays(today, 1)) return 'Tomorrow';
+  return fromDateKey(date).toLocaleDateString(undefined, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  });
+}

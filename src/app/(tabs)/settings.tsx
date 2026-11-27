@@ -15,7 +15,7 @@ import { getSchemaVersion } from '@/db/migrate';
 import { getLatestWeightKg, getProfile, getTargetsFor } from '@/db/profileRepo';
 import { ApiKeyPanel } from '@/features/apiKey/ApiKeyPanel';
 import type { NutritionTargets, Profile } from '@/features/profile/types';
-import { useSettingsStore, type ThemePreference } from '@/stores/settingsStore';
+import { DAY_START_HOURS, useSettingsStore, type ThemePreference } from '@/stores/settingsStore';
 import { spacing } from '@/theme/colors';
 import { useAppTheme } from '@/theme/useAppTheme';
 import { formatHeight, formatWeight } from '@/utils/units';
@@ -132,6 +132,30 @@ function AutoSaveToggle() {
   );
 }
 
+/** When a new log day begins, so late-night meals count towards the day before. */
+function DayStartSetting() {
+  const dayStartHour = useSettingsStore((s) => s.dayStartHour);
+  const setDayStartHour = useSettingsStore((s) => s.setDayStartHour);
+  return (
+    <Card>
+      <AppText variant="heading">New day starts at</AppText>
+      <AppText variant="caption" tone="secondary">
+        Food you log before this time counts towards the previous day. With 4 AM, a 1 AM snack is
+        part of yesterday. You can always open any day on the Log tab with the arrows.
+      </AppText>
+      <SegmentedControl
+        accessibilityLabel="New day starts at"
+        options={DAY_START_HOURS.map((h) => ({
+          value: h,
+          label: h === 0 ? '12 AM' : `${h} AM`,
+        }))}
+        value={dayStartHour}
+        onChange={(h) => void setDayStartHour(h)}
+      />
+    </Card>
+  );
+}
+
 export default function SettingsScreen() {
   const theme = useSettingsStore((s) => s.theme);
   const setTheme = useSettingsStore((s) => s.setTheme);
@@ -215,6 +239,8 @@ export default function SettingsScreen() {
           onPress={() => router.push('/edit-profile')}
         />
       </Card>
+
+      <DayStartSetting />
 
       <Card>
         <AppText variant="heading">Units</AppText>

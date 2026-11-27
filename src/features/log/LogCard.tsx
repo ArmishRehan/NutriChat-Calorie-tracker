@@ -48,8 +48,6 @@ interface LogCardProps {
   onEditSaved?: () => void;
   /** Saved card: remove the entries from the log. */
   onDeleteSaved?: () => void;
-  /** Shown on the saved badge when the entries are not on today, e.g. "Fri 27 Nov". */
-  otherDayLabel?: string | null;
 }
 
 function ConfidenceDot({ level }: { level: DraftFood['confidence'] }) {
@@ -76,7 +74,6 @@ export function LogCard({
   onRestore,
   onEditSaved,
   onDeleteSaved,
-  otherDayLabel,
 }: LogCardProps) {
   const { colors } = useAppTheme();
   const [editing, setEditing] = useState<{ item: DraftFood; isNew: boolean } | null>(null);
@@ -148,7 +145,6 @@ export function LogCard({
           <Ionicons name="checkmark-circle" size={18} color={colors.accent} />
           <AppText variant="caption" tone="accent" style={styles.bold}>
             {card.foods.length > 0 ? `Saved to ${MEAL_LABEL[card.mealType]}` : 'Saved'}
-            {otherDayLabel ? ` · ${otherDayLabel}` : ''}
           </AppText>
           <View style={styles.flex} />
           {onEditSaved ? (

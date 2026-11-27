@@ -13,6 +13,11 @@ export interface Units {
   volume: VolumeUnit;
 }
 
+/** Hours after midnight at which a new log day begins (late-night meals count as the day before). */
+export const DAY_START_HOURS = [0, 2, 4, 6] as const;
+export type DayStartHour = (typeof DAY_START_HOURS)[number];
+export const DEFAULT_DAY_START_HOUR: DayStartHour = 4;
+
 const DEFAULT_UNITS: Units = { weight: 'kg', height: 'cm', volume: 'ml' };
 
 interface SettingsState {
@@ -28,6 +33,8 @@ interface SettingsState {
   units: Units;
   /** Save AI cards automatically when every item is high confidence (default off). */
   autoSaveHighConfidence: boolean;
+  /** A new log day begins at this hour (0 = midnight). */
+  dayStartHour: DayStartHour;
   hydrate: () => Promise<void>;
   setTheme: (theme: ThemePreference) => Promise<void>;
   setOnboardingComplete: (done: boolean) => Promise<void>;
@@ -36,6 +43,7 @@ interface SettingsState {
   setFallbackModelIds: (ids: string[]) => Promise<void>;
   setUnits: (patch: Partial<Units>) => Promise<void>;
   setAutoSaveHighConfidence: (on: boolean) => Promise<void>;
+  setDayStartHour: (h: DayStartHour) => Promise<void>;
 }
 
 const pick = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
@@ -51,6 +59,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   fallbackModelIds: GEMINI.defaultFallbackModelIds,
   units: DEFAULT_UNITS,
   autoSaveHighConfidence: false,
+  dayStartHour: DEFAULT_DAY_START_HOUR,
 
   hydrate: async () => {
     const [all, profile] = await Promise.all([getAllSettings(), getProfile()]);
@@ -72,6 +81,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         ? all.fallbackModelIds.filter((m): m is string => typeof m === 'string' && m.trim() !== '')
         : GEMINI.defaultFallbackModelIds,
       autoSaveHighConfidence: all.autoSaveHighConfidence === true,
+      dayStartHour: (DAY_START_HOURS as readonly number[]).includes(all.dayStartHour as number)
+        ? (all.dayStartHour as DayStartHour)
+        : DEFAULT_DAY_START_HOUR,
       units: {
         weight: pick<WeightUnit>(storedUnits.weight, ['kg', 'lb'], 'kg'),
         height: pick<HeightUnit>(storedUnits.height, ['cm', 'ft'], 'cm'),
@@ -111,6 +123,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   setAutoSaveHighConfidence: async (on) => {
     set({ autoSaveHighConfidence: on });
     await setSetting('autoSaveHighConfidence', on);
+  },
+
+  setDayStartHour: async (dayStartHour) => {
+    set({ dayStartHour });
+    await setSetting('dayStartHour', dayStartHour);
   },
 
   setUnits: async (patch) => {

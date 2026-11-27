@@ -9,7 +9,6 @@ import { useChatStore } from '@/features/chat/chatStore';
 import { LogCard } from '@/features/log/LogCard';
 import { radius, spacing } from '@/theme/colors';
 import { useAppTheme } from '@/theme/useAppTheme';
-import { fromDateKey, toDateKey } from '@/utils/date';
 
 function UserStatus({ m }: { m: ChatMessage }) {
   const { colors } = useAppTheme();
@@ -120,15 +119,6 @@ function MessageItemInner({ m }: { m: ChatMessage }) {
           onRestore={() => void restoreCard(m.id)}
           onEditSaved={() => void unsaveCard(m.id)}
           onDeleteSaved={() => void deleteSavedCard(m.id)}
-          otherDayLabel={
-            m.date === toDateKey()
-              ? null
-              : fromDateKey(m.date).toLocaleDateString(undefined, {
-                  weekday: 'short',
-                  day: 'numeric',
-                  month: 'short',
-                })
-          }
         />
       ) : null}
       {m.payload && m.payload.usedModel !== 'manual' && m.cardState === 'draft' ? (

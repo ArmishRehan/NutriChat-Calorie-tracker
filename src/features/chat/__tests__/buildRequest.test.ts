@@ -146,8 +146,10 @@ describe('buildHistory', () => {
 });
 
 describe('prompt context', () => {
-  const ctx = buildPromptContext({
+  const args: Parameters<typeof buildPromptContext>[0] = {
     now: new Date(2026, 10, 27, 13, 5),
+    logDay: '2026-11-27',
+    currentDay: '2026-11-27',
     profile: {
       name: 'Secret Name',
       sex: 'male',
@@ -170,7 +172,8 @@ describe('prompt context', () => {
       waterMl: 500,
     },
     draftOpen: true,
-  });
+  };
+  const ctx = buildPromptContext(args);
 
   it('contains the numbers the model needs, including weight for exercise', () => {
     const text = buildContextBlock(ctx);
@@ -178,6 +181,14 @@ describe('prompt context', () => {
     expect(text).toMatch(/2100 kcal/);
     expect(text).toMatch(/640 kcal eaten, 190 kcal exercise/);
     expect(text).toMatch(/UNSAVED draft/);
+  });
+
+  it('tells the model which day is being logged', () => {
+    expect(buildContextBlock(ctx)).toMatch(/Logging for: Fri,? 27 Nov 2026 \(the user's current/);
+    const past = buildContextBlock(
+      buildPromptContext({ ...args, logDay: '2026-11-25', currentDay: '2026-11-27' }),
+    );
+    expect(past).toMatch(/EARLIER day: Wed,? 25 Nov 2026/);
   });
 
   it('never includes the user name', () => {
