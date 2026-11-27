@@ -108,7 +108,9 @@ function MessageItemInner({ m }: { m: ChatMessage }) {
       ) : null}
       {m.payload && m.payload.usedModel !== 'manual' && m.cardState === 'draft' ? (
         <AppText variant="caption" tone="secondary">
-          Estimated by {m.payload.usedModel} · tap an item to edit
+          Estimated by {m.payload.usedModel}
+          {m.payload.latencyMs ? ` in ${(m.payload.latencyMs / 1000).toFixed(1)} s` : ''} · tap an
+          item to edit
         </AppText>
       ) : null}
     </View>

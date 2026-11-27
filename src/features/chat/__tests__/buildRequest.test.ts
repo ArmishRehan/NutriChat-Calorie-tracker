@@ -90,6 +90,32 @@ describe('buildHistory', () => {
     expect(JSON.parse(history[1]!.text).reply_text).toMatch(/SAVED/);
   });
 
+  it('never sends the items of a saved card back (prevents the old breakfast reappearing)', () => {
+    const msgs = [
+      user(1, '2 roti for breakfast'),
+      assistant(2, { cardState: 'saved' }),
+      user(3, 'chicken karahi for lunch', { status: 'pending' }),
+    ];
+    const prev = JSON.parse(buildHistory(msgs, msgs[2]!).history[1]!.text);
+    expect(prev.food_items).toEqual([]);
+    expect(prev.reply_text).toContain(
+      'ALREADY SAVED to the log (lunch): 2 piece Roti (240 kcal). Do not repeat these items.',
+    );
+  });
+
+  it('only the latest draft carries items; an older unsaved draft is summarised', () => {
+    const msgs = [
+      user(1, '2 roti'),
+      assistant(2),
+      user(3, 'and a lassi'),
+      assistant(4),
+      user(5, 'x', { status: 'pending' }),
+    ];
+    const h = buildHistory(msgs, msgs[4]!).history;
+    expect(JSON.parse(h[1]!.text).food_items).toEqual([]);
+    expect(JSON.parse(h[3]!.text).food_items).toHaveLength(1);
+  });
+
   it('skips failed messages, superseded drafts, other days, and keeps only the last 6 turns', () => {
     const msgs: ChatMessage[] = [
       user(1, 'yesterday', { date: '2026-11-26' }),

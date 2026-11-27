@@ -172,7 +172,7 @@ export function ApiKeyPanel({ onSaved }: ApiKeyPanelProps) {
           <Button label="Test connection" onPress={testSaved} loading={testing} />
           <View style={styles.row}>
             <View style={styles.flex}>
-              <Button label="Replace" variant="secondary" onPress={() => setEditing(true)} />
+              <Button label="Change API key" variant="secondary" onPress={() => setEditing(true)} />
             </View>
             <View style={styles.flex}>
               <Button label="Delete" variant="danger" onPress={confirmDelete} />

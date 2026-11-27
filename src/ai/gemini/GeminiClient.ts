@@ -14,6 +14,7 @@ import type {
 } from '@/ai/NutritionAI';
 import { buildContextBlock, buildFixJsonMessage, buildSystemInstruction } from '@/ai/prompts';
 import { ANALYSIS_JSON_SCHEMA, parseAnalysis } from '@/ai/schema';
+import { markHealthy, markUnhealthy, orderByHealth } from '@/ai/modelHealth';
 import { withRetry } from '@/ai/retry';
 import { GEMINI } from '@/config';
 
@@ -121,17 +122,20 @@ export class GeminiClient implements NutritionAI {
   async createInteraction(
     body: Omit<CreateInteractionRequest, 'model'>,
     options: { timeoutMs?: number } = {},
-  ): Promise<InteractionResponse & { usedModel: string }> {
-    const chain = this.modelChain;
+  ): Promise<InteractionResponse & { usedModel: string; latencyMs: number }> {
     return withRetry(
       async () => {
         let lastError: AIError | null = null;
-        for (const model of chain) {
+        // Models that failed in the last few minutes go to the back of the queue.
+        for (const model of orderByHealth(this.modelChain)) {
+          const started = Date.now();
           try {
             const res = await this.createOnce({ model, ...body }, options.timeoutMs);
-            return { ...res, usedModel: model };
+            markHealthy(model);
+            return { ...res, usedModel: model, latencyMs: Date.now() - started };
           } catch (err) {
             if (!(err instanceof AIError) || !shouldFallBack(err)) throw err;
+            markUnhealthy(model);
             lastError = err;
           }
         }
@@ -151,6 +155,7 @@ export class GeminiClient implements NutritionAI {
    * asks once more with a "fix your JSON" turn, then gives up with a malformed_output error.
    */
   async analyse(req: AnalyseRequest): Promise<AnalyseResult> {
+    const started = Date.now();
     const input = buildInputSteps(req);
     const base = {
       system_instruction: buildSystemInstruction(),
@@ -165,7 +170,14 @@ export class GeminiClient implements NutritionAI {
     const first = await this.createInteraction({ ...base, input });
     const firstText = extractOutputText(first);
     const parsed = parseAnalysis(firstText);
-    if (parsed.ok) return { data: parsed.value, usedModel: first.usedModel, repaired: false };
+    if (parsed.ok) {
+      return {
+        data: parsed.value,
+        usedModel: first.usedModel,
+        repaired: false,
+        latencyMs: Date.now() - started,
+      };
+    }
 
     const retry = await this.createInteraction({
       ...base,
@@ -179,7 +191,14 @@ export class GeminiClient implements NutritionAI {
       ],
     });
     const second = parseAnalysis(extractOutputText(retry));
-    if (second.ok) return { data: second.value, usedModel: retry.usedModel, repaired: true };
+    if (second.ok) {
+      return {
+        data: second.value,
+        usedModel: retry.usedModel,
+        repaired: true,
+        latencyMs: Date.now() - started,
+      };
+    }
     throw new AIError('malformed_output', second.error);
   }
 

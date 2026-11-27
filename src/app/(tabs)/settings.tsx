@@ -28,6 +28,24 @@ const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
 
 const GOAL_LABEL = { lose: 'Lose weight', maintain: 'Maintain', gain: 'Gain weight' } as const;
 
+const MODEL_PRESETS = [
+  {
+    id: 'gemini-3.5-flash-lite',
+    label: 'Fastest',
+    hint: 'Flash-Lite: quickest replies, slightly rougher estimates.',
+  },
+  {
+    id: 'gemini-3.6-flash',
+    label: 'Balanced',
+    hint: 'Gemini 3.6 Flash: good estimates, usually fast.',
+  },
+  {
+    id: 'gemini-3.8-flash',
+    label: 'Best',
+    hint: 'Gemini 3.8 Flash: best estimates; can be slow when busy (the app falls back automatically).',
+  },
+] as const;
+
 function ModelSettings() {
   const modelId = useSettingsStore((s) => s.modelId);
   const photoModelId = useSettingsStore((s) => s.photoModelId);
@@ -39,8 +57,25 @@ function ModelSettings() {
   const setFallbackModelIds = useSettingsStore((s) => s.setFallbackModelIds);
   const [fallbacks, setFallbacks] = useState(fallbackModelIds.join(', '));
 
+  const preset = MODEL_PRESETS.find((p) => p.id === modelId)?.id ?? null;
+
   return (
     <>
+      <AppText variant="caption" tone="secondary">
+        Speed vs. quality
+      </AppText>
+      <SegmentedControl
+        accessibilityLabel="Model preset"
+        options={MODEL_PRESETS.map((p) => ({ value: p.id, label: p.label }))}
+        value={preset}
+        onChange={(id) => {
+          setText(id);
+          void setModelId(id);
+        }}
+      />
+      <AppText variant="caption" tone="secondary">
+        {MODEL_PRESETS.find((p) => p.id === preset)?.hint ?? 'Custom model'}
+      </AppText>
       <TextField
         label="Model ID"
         value={text}
@@ -134,6 +169,23 @@ export default function SettingsScreen() {
       <AppText variant="title">Settings</AppText>
 
       <Card>
+        <AppText variant="heading">Gemini AI & API key</AppText>
+        <AppText variant="caption" tone="secondary">
+          Changing the key never affects your logged data — it is stored on this phone.
+        </AppText>
+        <ApiKeyPanel onSaved={load} />
+        <AppText tone="secondary">
+          Requests today: {usage ?? '…'}{' '}
+          <AppText variant="caption" tone="secondary">
+            (counted on this phone; Google’s daily quota resets at midnight Pacific time)
+          </AppText>
+        </AppText>
+        <Button label="Refresh count" variant="secondary" onPress={load} />
+        <ModelSettings />
+        <AutoSaveToggle />
+      </Card>
+
+      <Card>
         <AppText variant="heading">Profile & goals</AppText>
         {profile ? (
           <>
@@ -162,20 +214,6 @@ export default function SettingsScreen() {
           variant="secondary"
           onPress={() => router.push('/edit-profile')}
         />
-      </Card>
-
-      <Card>
-        <AppText variant="heading">Gemini AI</AppText>
-        <ApiKeyPanel onSaved={load} />
-        <AppText tone="secondary">
-          Requests today: {usage ?? '…'}{' '}
-          <AppText variant="caption" tone="secondary">
-            (counted on this phone; Google’s daily quota resets at midnight Pacific time)
-          </AppText>
-        </AppText>
-        <Button label="Refresh count" variant="secondary" onPress={load} />
-        <ModelSettings />
-        <AutoSaveToggle />
       </Card>
 
       <Card>

@@ -11,6 +11,8 @@ export interface AssistantPayload {
   ai: AnalysisResponse;
   card: DraftCard;
   usedModel: string;
+  /** How long the estimate took (ms). */
+  latencyMs?: number;
   /** Set when a later reply replaced this draft ("actually 3 roti"). */
   supersededBy?: number;
 }

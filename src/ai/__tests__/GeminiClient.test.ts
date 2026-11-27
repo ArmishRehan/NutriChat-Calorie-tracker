@@ -1,6 +1,9 @@
 import { AIError, userMessage } from '@/ai/errors';
 import { GeminiClient } from '@/ai/gemini/GeminiClient';
 import { extractOutputText } from '@/ai/gemini/interactions';
+import { isHealthy, resetModelHealth } from '@/ai/modelHealth';
+
+beforeEach(() => resetModelHealth());
 
 const OK_BODY = {
   id: 'v1_x',
@@ -212,6 +215,18 @@ describe('GeminiClient model fallback', () => {
       modelId: 'gemini-3.5-flash-lite',
     });
     expect(models).toHaveLength(3);
+  });
+
+  it('remembers a busy model and goes straight to the working one next time', async () => {
+    const { client, models } = chainClient((m) =>
+      m === 'gemini-3.8-flash' ? response(503, OVERLOADED) : response(200, OK_BODY),
+    );
+    await client.testConnection();
+    expect(isHealthy('gemini-3.8-flash')).toBe(false);
+    models.length = 0;
+    const r = await client.testConnection();
+    expect(models).toEqual(['gemini-3.6-flash']); // no wasted call to the busy model
+    expect(r.modelId).toBe('gemini-3.6-flash');
   });
 
   it('does not fall back on an invalid key', async () => {

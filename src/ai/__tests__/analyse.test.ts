@@ -1,5 +1,8 @@
 import { GeminiClient } from '@/ai/gemini/GeminiClient';
+import { resetModelHealth } from '@/ai/modelHealth';
 import type { AnalyseRequest } from '@/ai/NutritionAI';
+
+beforeEach(() => resetModelHealth());
 
 const GOOD_JSON = JSON.stringify({
   intent: 'log_food',

@@ -31,7 +31,9 @@ ${portionTableText()}
   "draft". When the user corrects it ("actually 3 roti", "remove the chai", "it was lunch",
   "less oil"), set replaces_draft = true and return the COMPLETE corrected lists (all items,
   not just the changed one), recalculating totals.
-- If the user starts logging something new, replaces_draft = false.
+- If the user starts logging something new, replaces_draft = false and the item lists contain
+  ONLY what the latest message mentions. Never copy items from earlier replies — anything
+  marked "ALREADY SAVED" is in the log already and must not be returned again.
 
 ## Exercise
 - Estimate calories burned with MET values × the user's current weight (kg, from context) ×

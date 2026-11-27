@@ -93,7 +93,12 @@ export const useChatStore = create<ChatState>((set, get) => {
       const ai = result.data;
       const card = cardFromAnalysis(ai, now);
       const hasCard = !isCardEmpty(card);
-      const payload: AssistantPayload = { ai, card, usedModel: result.usedModel };
+      const payload: AssistantPayload = {
+        ai,
+        card,
+        usedModel: result.usedModel,
+        latencyMs: result.latencyMs,
+      };
 
       await updateMessage(userMsg.id, { status: 'sent', error: null });
       const reply = await insertMessage({

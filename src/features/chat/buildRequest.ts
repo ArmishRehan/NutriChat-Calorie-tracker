@@ -28,23 +28,49 @@ export function buildHistory(
       !(m.role === 'assistant' && m.payload?.supersededBy),
   );
   const recent = before.slice(-HISTORY_TURNS);
+  const lastAssistant = [...recent].reverse().find((m) => m.role === 'assistant');
+  const openDraftId = lastAssistant?.cardState === 'draft' ? lastAssistant.id : null;
+
   const history: ChatTurn[] = recent.map((m) => {
     if (m.role === 'assistant' && m.payload) {
-      const state =
-        m.cardState === 'saved'
-          ? ' [this was SAVED to the log]'
-          : m.cardState === 'discarded'
-            ? ' [discarded by user]'
-            : '';
-      return {
-        role: 'assistant',
-        text: cardToAIJson(m.payload.card, m.payload.ai.reply_text + state, m.payload.ai.intent),
-      };
+      // Only the open draft is sent with its items (so it can be corrected). Saved/discarded
+      // cards become a one-line summary with EMPTY item lists — otherwise models tend to copy
+      // the earlier items (e.g. breakfast) into the next reply.
+      if (m.id === openDraftId) {
+        return {
+          role: 'assistant',
+          text: cardToAIJson(m.payload.card, m.payload.ai.reply_text, m.payload.ai.intent),
+        };
+      }
+      return { role: 'assistant', text: summaryJson(m) };
     }
     return { role: m.role, text: m.text ?? (m.photoUri ? '(photo)' : '') };
   });
-  const lastAssistant = [...recent].reverse().find((m) => m.role === 'assistant');
-  return { history, draftOpen: lastAssistant?.cardState === 'draft' };
+  return { history, draftOpen: openDraftId !== null };
+}
+
+/** A previous card reduced to a sentence, in the same JSON shape the model replies with. */
+function summaryJson(m: ChatMessage): string {
+  const p = m.payload!;
+  const c = p.card;
+  const parts = [
+    ...c.foods.map((f) => `${f.quantity} ${f.unit} ${f.name} (${Math.round(f.kcal)} kcal)`),
+    ...c.exercises.map((e) => `${e.name} (−${Math.round(e.kcalBurned)} kcal)`),
+    ...(c.weightKg !== null ? [`weight ${c.weightKg} kg`] : []),
+    ...(c.waterMl !== null ? [`water ${c.waterMl} ml`] : []),
+  ];
+  const what = parts.length ? parts.join(', ') : 'nothing';
+  const status =
+    m.cardState === 'saved'
+      ? `ALREADY SAVED to the log (${c.mealType}): ${what}. Do not repeat these items.`
+      : m.cardState === 'discarded'
+        ? `Discarded by the user (not logged): ${what}.`
+        : p.ai.reply_text;
+  return cardToAIJson(
+    { ...c, foods: [], exercises: [], weightKg: null, waterMl: null },
+    status,
+    p.ai.intent,
+  );
 }
 
 export function buildPromptContext(args: {

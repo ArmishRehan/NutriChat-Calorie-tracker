@@ -33,6 +33,8 @@ export interface AnalyseResult {
   usedModel: string;
   /** True if the first reply was invalid and a "fix your JSON" retry was needed. */
   repaired: boolean;
+  /** Total time including fallbacks/retries. */
+  latencyMs: number;
 }
 
 export interface NutritionAI {
