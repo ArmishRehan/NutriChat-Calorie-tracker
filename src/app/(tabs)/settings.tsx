@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Switch, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -17,6 +17,7 @@ import { ApiKeyPanel } from '@/features/apiKey/ApiKeyPanel';
 import type { NutritionTargets, Profile } from '@/features/profile/types';
 import { useSettingsStore, type ThemePreference } from '@/stores/settingsStore';
 import { spacing } from '@/theme/colors';
+import { useAppTheme } from '@/theme/useAppTheme';
 import { formatHeight, formatWeight } from '@/utils/units';
 
 const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
@@ -71,6 +72,28 @@ function ModelSettings() {
         hint="e.g. a Pro model for better photo estimates (may not be on the free tier)."
       />
     </>
+  );
+}
+
+function AutoSaveToggle() {
+  const { colors } = useAppTheme();
+  const on = useSettingsStore((s) => s.autoSaveHighConfidence);
+  const setOn = useSettingsStore((s) => s.setAutoSaveHighConfidence);
+  return (
+    <View style={styles.unitRow}>
+      <View style={styles.flex}>
+        <AppText>Auto-save high-confidence entries</AppText>
+        <AppText variant="caption" tone="secondary">
+          Skip the Save tap when the AI is sure about every item.
+        </AppText>
+      </View>
+      <Switch
+        value={on}
+        onValueChange={(v) => void setOn(v)}
+        trackColor={{ true: colors.accent, false: colors.border }}
+        accessibilityLabel="Auto-save high-confidence entries"
+      />
+    </View>
   );
 }
 
@@ -152,6 +175,7 @@ export default function SettingsScreen() {
         </AppText>
         <Button label="Refresh count" variant="secondary" onPress={load} />
         <ModelSettings />
+        <AutoSaveToggle />
       </Card>
 
       <Card>

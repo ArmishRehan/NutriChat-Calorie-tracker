@@ -1,8 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router';
-import type { ComponentProps } from 'react';
+import { useEffect, type ComponentProps } from 'react';
 import type { ColorValue } from 'react-native';
 
+import { startOfflineQueueWatcher, useChatStore } from '@/features/chat/chatStore';
 import { useAppTheme } from '@/theme/useAppTheme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -19,6 +20,17 @@ const iconFor = (name: IconName) =>
 
 export default function TabLayout() {
   const { colors } = useAppTheme();
+
+  // Load chat history and send anything still queued from offline use; resend on reconnect.
+  useEffect(() => {
+    const chat = useChatStore.getState();
+    chat
+      .load()
+      .then(() => useChatStore.getState().processQueue())
+      .catch((err: unknown) => console.error('chat startup failed', err));
+    return startOfflineQueueWatcher();
+  }, []);
+
   return (
     <Tabs
       screenOptions={{

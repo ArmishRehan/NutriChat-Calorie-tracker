@@ -3,7 +3,7 @@
 A personal AI calorie & macro tracker. Log meals by chatting or snapping a photo; Gemini estimates
 calories and macros (tuned for Pakistani / South Asian food). All data stays on the phone.
 
-> Status: **Milestone 2 — onboarding & profile.** API key (SecureStore) + test connection, profile, BMR/TDEE/macro plan.
+> Status: **Milestone 3 — AI text logging.** Chat → Gemini (structured JSON, zod-validated) → editable card → saved to SQLite. Offline queue, model fallback.
 
 ## Requirements
 
@@ -43,7 +43,7 @@ src/
   ai/                  NutritionAI interface, Gemini REST client, errors, retry
   config.ts            Default model ID + Gemini API constants
   db/                  SQLite client, migrations, repositories
-  features/            Feature modules (profile calc + forms, onboarding, apiKey)
+  features/            Feature modules (profile, onboarding, apiKey, chat, log cards)
   stores/              Zustand stores (UI/preferences state)
   theme/               Palette + useAppTheme()
   utils/               Pure helpers (dates, …) — unit tested
@@ -59,6 +59,14 @@ transaction. **Never edit a shipped migration — append a new one.**
 
 See **[SETUP.md](SETUP.md)** — getting a key, free tier vs billing, and building a standalone
 APK with EAS (`npx eas-cli@latest build -p android --profile preview`).
+
+### Tweaking the AI
+
+- **Prompt text:** `src/ai/prompts.ts` (system instruction, context block, “fix your JSON” message).
+- **Portion sizes / calorie anchors for desi food:** `src/ai/portionDefaults.ts` — edit the table;
+  it is pasted into every request.
+- **Response shape:** `src/ai/schema.ts` (JSON Schema sent to Gemini + zod validation; a test keeps
+  them in sync).
 
 ### Changing the model
 

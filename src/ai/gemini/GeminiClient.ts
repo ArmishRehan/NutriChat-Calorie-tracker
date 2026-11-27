@@ -1,6 +1,19 @@
 import { AIError, classifyGeminiError } from '@/ai/errors';
-import type { CreateInteractionRequest, InteractionResponse } from '@/ai/gemini/interactions';
-import type { ConnectionTestResult, NutritionAI } from '@/ai/NutritionAI';
+import {
+  extractOutputText,
+  type ContentPart,
+  type CreateInteractionRequest,
+  type InputStep,
+  type InteractionResponse,
+} from '@/ai/gemini/interactions';
+import type {
+  AnalyseRequest,
+  AnalyseResult,
+  ConnectionTestResult,
+  NutritionAI,
+} from '@/ai/NutritionAI';
+import { buildContextBlock, buildFixJsonMessage, buildSystemInstruction } from '@/ai/prompts';
+import { ANALYSIS_JSON_SCHEMA, parseAnalysis } from '@/ai/schema';
 import { withRetry } from '@/ai/retry';
 import { GEMINI } from '@/config';
 
@@ -133,6 +146,43 @@ export class GeminiClient implements NutritionAI {
     );
   }
 
+  /**
+   * Interprets a chat message. Uses structured output; if the reply still fails validation it
+   * asks once more with a "fix your JSON" turn, then gives up with a malformed_output error.
+   */
+  async analyse(req: AnalyseRequest): Promise<AnalyseResult> {
+    const input = buildInputSteps(req);
+    const base = {
+      system_instruction: buildSystemInstruction(),
+      response_format: {
+        type: 'text' as const,
+        mime_type: 'application/json' as const,
+        schema: ANALYSIS_JSON_SCHEMA as unknown as Record<string, unknown>,
+      },
+      generation_config: { thinking_level: GEMINI.thinkingLevel, max_output_tokens: 4096 },
+    };
+
+    const first = await this.createInteraction({ ...base, input });
+    const firstText = extractOutputText(first);
+    const parsed = parseAnalysis(firstText);
+    if (parsed.ok) return { data: parsed.value, usedModel: first.usedModel, repaired: false };
+
+    const retry = await this.createInteraction({
+      ...base,
+      input: [
+        ...input,
+        { type: 'model_output', content: [{ type: 'text', text: firstText || '(empty)' }] },
+        {
+          type: 'user_input',
+          content: [{ type: 'text', text: buildFixJsonMessage(parsed.error) }],
+        },
+      ],
+    });
+    const second = parseAnalysis(extractOutputText(retry));
+    if (second.ok) return { data: second.value, usedModel: retry.usedModel, repaired: true };
+    throw new AIError('malformed_output', second.error);
+  }
+
   async testConnection(): Promise<ConnectionTestResult> {
     const started = Date.now();
     const res = await this.createInteraction(
@@ -149,6 +199,31 @@ export class GeminiClient implements NutritionAI {
       latencyMs: Date.now() - started,
     };
   }
+}
+
+/** History (oldest first) + the new message with its context block, as Interactions steps. */
+export function buildInputSteps(req: AnalyseRequest): InputStep[] {
+  const history = [...req.history];
+  // A conversation must start with the user.
+  while (history.length > 0 && history[0]?.role !== 'user') history.shift();
+  const steps: InputStep[] = history.map((t) => ({
+    type: t.role === 'user' ? 'user_input' : 'model_output',
+    content: [{ type: 'text', text: t.text }],
+  }));
+  const content: ContentPart[] = [
+    {
+      type: 'text',
+      text: `${buildContextBlock(req.context)}
+
+[User message]
+${req.message || '(photo only)'}`,
+    },
+  ];
+  if (req.imageBase64) {
+    content.push({ type: 'image', data: req.imageBase64, mime_type: 'image/jpeg' });
+  }
+  steps.push({ type: 'user_input', content });
+  return steps;
 }
 
 /** Errors that another model might not have. Invalid key, safety blocks etc. are final. */

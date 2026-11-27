@@ -18,7 +18,8 @@ export const GEMINI = {
   defaultFallbackModelIds: ['gemini-3.6-flash', 'gemini-3.5-flash-lite'] as string[],
   /** Gemini 3.8 Flash supports low | medium | high ("minimal" errors). Low = fastest. */
   thinkingLevel: 'low' as const,
-  requestTimeoutMs: 45_000,
+  /** Per model attempt; a timeout moves on to the next model in the chain. */
+  requestTimeoutMs: 30_000,
   /** Short timeout for "Test connection" so an overloaded model fails over quickly. */
   testTimeoutMs: 20_000,
   maxAttempts: 3,

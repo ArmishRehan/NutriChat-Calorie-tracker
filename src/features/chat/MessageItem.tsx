@@ -1,0 +1,139 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
+import { memo } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { AppText } from '@/components/AppText';
+import type { ChatMessage } from '@/db/chatRepo';
+import { useChatStore } from '@/features/chat/chatStore';
+import { LogCard } from '@/features/log/LogCard';
+import { radius, spacing } from '@/theme/colors';
+import { useAppTheme } from '@/theme/useAppTheme';
+
+function UserStatus({ m }: { m: ChatMessage }) {
+  const { colors } = useAppTheme();
+  const retry = useChatStore((s) => s.retry);
+  const addManualCard = useChatStore((s) => s.addManualCard);
+  const thinking = useChatStore((s) => s.thinkingFor === m.id);
+
+  if (m.status === 'sent' || thinking) return null;
+
+  if (m.status === 'pending') {
+    if (!m.error) return null;
+    return (
+      <View style={styles.status} accessibilityLiveRegion="polite">
+        <Ionicons name="cloud-offline-outline" size={14} color={colors.textSecondary} />
+        <AppText variant="caption" tone="secondary">
+          Pending · {m.error}
+        </AppText>
+      </View>
+    );
+  }
+
+  // failed
+  const malformed = m.error?.startsWith('malformed:');
+  const text = malformed ? m.error!.slice('malformed:'.length) : (m.error ?? 'Failed');
+  const keyProblem = /API key/i.test(text);
+  return (
+    <View style={styles.failedBox} accessibilityRole="alert">
+      <AppText variant="caption" tone="danger">
+        {text}
+      </AppText>
+      <View style={styles.statusActions}>
+        <Pressable onPress={() => void retry(m.id)} accessibilityRole="button" hitSlop={8}>
+          <AppText variant="caption" tone="accent" style={styles.bold}>
+            Retry
+          </AppText>
+        </Pressable>
+        <Pressable onPress={() => void addManualCard(m.id)} accessibilityRole="button" hitSlop={8}>
+          <AppText variant="caption" tone="accent" style={styles.bold}>
+            Enter manually
+          </AppText>
+        </Pressable>
+        {keyProblem ? (
+          <Pressable
+            onPress={() => router.navigate('/settings')}
+            accessibilityRole="button"
+            hitSlop={8}>
+            <AppText variant="caption" tone="accent" style={styles.bold}>
+              Open Settings
+            </AppText>
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+function MessageItemInner({ m }: { m: ChatMessage }) {
+  const { colors } = useAppTheme();
+  const updateCard = useChatStore((s) => s.updateCard);
+  const saveCard = useChatStore((s) => s.saveCard);
+  const discardCard = useChatStore((s) => s.discardCard);
+  const restoreCard = useChatStore((s) => s.restoreCard);
+
+  if (m.role === 'user') {
+    return (
+      <View style={styles.userWrap}>
+        <View style={[styles.bubble, styles.userBubble, { backgroundColor: colors.accentSoft }]}>
+          <AppText>{m.text}</AppText>
+        </View>
+        <UserStatus m={m} />
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.assistantWrap}>
+      {m.text ? (
+        <View
+          style={[
+            styles.bubble,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+            styles.assistantBubble,
+          ]}>
+          <AppText>{m.text}</AppText>
+        </View>
+      ) : null}
+      {m.payload && m.cardState ? (
+        <LogCard
+          card={m.payload.card}
+          state={m.cardState}
+          superseded={!!m.payload.supersededBy}
+          onChange={(card) => updateCard(m.id, card)}
+          onSave={() => saveCard(m.id)}
+          onDiscard={() => void discardCard(m.id)}
+          onRestore={() => void restoreCard(m.id)}
+        />
+      ) : null}
+      {m.payload && m.payload.usedModel !== 'manual' && m.cardState === 'draft' ? (
+        <AppText variant="caption" tone="secondary">
+          Estimated by {m.payload.usedModel} · tap an item to edit
+        </AppText>
+      ) : null}
+    </View>
+  );
+}
+
+export const MessageItem = memo(MessageItemInner);
+
+const styles = StyleSheet.create({
+  userWrap: { alignItems: 'flex-end', gap: spacing.xs },
+  assistantWrap: { alignItems: 'stretch', gap: spacing.sm },
+  bubble: {
+    borderRadius: radius.lg,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    maxWidth: '85%',
+  },
+  userBubble: { borderBottomRightRadius: radius.sm },
+  assistantBubble: {
+    alignSelf: 'flex-start',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderBottomLeftRadius: radius.sm,
+  },
+  status: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  failedBox: { alignItems: 'flex-end', gap: spacing.xs, maxWidth: '85%' },
+  statusActions: { flexDirection: 'row', gap: spacing.lg },
+  bold: { fontWeight: '600' },
+});

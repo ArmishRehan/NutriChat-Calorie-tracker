@@ -26,6 +26,8 @@ interface SettingsState {
   /** Tried in order when the preferred model is busy or failing. */
   fallbackModelIds: string[];
   units: Units;
+  /** Save AI cards automatically when every item is high confidence (default off). */
+  autoSaveHighConfidence: boolean;
   hydrate: () => Promise<void>;
   setTheme: (theme: ThemePreference) => Promise<void>;
   setOnboardingComplete: (done: boolean) => Promise<void>;
@@ -33,6 +35,7 @@ interface SettingsState {
   setPhotoModelId: (id: string | null) => Promise<void>;
   setFallbackModelIds: (ids: string[]) => Promise<void>;
   setUnits: (patch: Partial<Units>) => Promise<void>;
+  setAutoSaveHighConfidence: (on: boolean) => Promise<void>;
 }
 
 const pick = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
@@ -47,6 +50,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   photoModelId: null,
   fallbackModelIds: GEMINI.defaultFallbackModelIds,
   units: DEFAULT_UNITS,
+  autoSaveHighConfidence: false,
 
   hydrate: async () => {
     const [all, profile] = await Promise.all([getAllSettings(), getProfile()]);
@@ -67,6 +71,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       fallbackModelIds: Array.isArray(all.fallbackModelIds)
         ? all.fallbackModelIds.filter((m): m is string => typeof m === 'string' && m.trim() !== '')
         : GEMINI.defaultFallbackModelIds,
+      autoSaveHighConfidence: all.autoSaveHighConfidence === true,
       units: {
         weight: pick<WeightUnit>(storedUnits.weight, ['kg', 'lb'], 'kg'),
         height: pick<HeightUnit>(storedUnits.height, ['cm', 'ft'], 'cm'),
@@ -101,6 +106,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     const fallbackModelIds = ids.map((m) => m.trim()).filter(Boolean);
     set({ fallbackModelIds });
     await setSetting('fallbackModelIds', fallbackModelIds);
+  },
+
+  setAutoSaveHighConfidence: async (on) => {
+    set({ autoSaveHighConfidence: on });
+    await setSetting('autoSaveHighConfidence', on);
   },
 
   setUnits: async (patch) => {
