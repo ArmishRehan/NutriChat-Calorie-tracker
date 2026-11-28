@@ -96,7 +96,7 @@ export interface WeeklyReport {
   balanceKg: number;
   /** Trend weight change over the week, if weighed at least twice. */
   weightChangeKg: number | null;
-  insights: string[];
+  insights: Insight[];
 }
 
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
@@ -147,55 +147,63 @@ export function buildWeeklyReport(
   return r;
 }
 
-/** Short, plain-English observations. Encouraging, never medical. */
-export function insightsFor(r: WeeklyReport): string[] {
-  const out: string[] = [];
+/** good: something to be pleased about; up / down: a change; tip: a gentle nudge. */
+export type InsightKind = 'good' | 'up' | 'down' | 'tip';
+export interface Insight {
+  kind: InsightKind;
+  text: string;
+}
+
+/**
+ * Short, plain-English observations, most useful first. Encouraging, never medical.
+ * The screen shows only the first couple, so keep each to one short sentence.
+ */
+export function insightsFor(r: WeeklyReport): Insight[] {
   if (r.daysLogged === 0)
-    return ['Nothing logged this week yet — log a meal to start your report.'];
-  if (r.daysLogged < 5) {
-    out.push(
-      `You logged ${r.daysLogged} of 7 days. Logging every day makes these numbers much more reliable.`,
-    );
-  }
+    return [
+      { kind: 'tip', text: 'Nothing logged this week yet. Log a meal to start your report.' },
+    ];
+  const out: Insight[] = [];
   if (r.avgGoal > 0) {
     const diff = r.avgKcal - r.avgGoal;
     if (Math.abs(diff) <= r.avgGoal * ON_TARGET_BAND) {
-      out.push(`On average you ate close to your goal (${r.avgKcal} vs ${r.avgGoal} kcal). Nice.`);
-    } else if (diff > 0) {
-      out.push(`On average you ate ${diff} kcal a day above your goal.`);
+      out.push({ kind: 'good', text: 'You stayed close to your goal on average. Nice.' });
     } else {
-      out.push(`On average you ate ${-diff} kcal a day below your goal.`);
+      out.push({
+        kind: diff > 0 ? 'up' : 'down',
+        text: `About ${Math.abs(diff)} kcal a day ${diff > 0 ? 'above' : 'below'} your goal.`,
+      });
     }
+  }
+  if (r.proteinTarget > 0) {
+    if (r.proteinDaysHit === r.daysLogged)
+      out.push({ kind: 'good', text: 'You hit your protein target every logged day.' });
+    else if (r.avgProteinG < r.proteinTarget * 0.8)
+      out.push({ kind: 'tip', text: 'Protein is low. Eggs, daal, chicken or dahi can help.' });
+  }
+  if (r.daysLogged < 5) {
+    out.push({
+      kind: 'tip',
+      text: `Logged ${r.daysLogged} of 7 days. Daily logging makes this more accurate.`,
+    });
   }
   if (r.prevAvgKcal !== null) {
     const change = r.avgKcal - r.prevAvgKcal;
     if (Math.abs(change) >= 100) {
-      out.push(
-        `That is ${Math.abs(change)} kcal a day ${change > 0 ? 'more' : 'less'} than the week before.`,
-      );
+      out.push({
+        kind: change > 0 ? 'up' : 'down',
+        text: `${Math.abs(change)} kcal a day ${change > 0 ? 'more' : 'less'} than the week before.`,
+      });
     }
-  }
-  if (r.proteinTarget > 0 && r.daysLogged > 0) {
-    if (r.proteinDaysHit === r.daysLogged)
-      out.push('You hit your protein target every logged day.');
-    else if (r.avgProteinG < r.proteinTarget * 0.8) {
-      out.push(
-        `Protein averaged ${r.avgProteinG} g (target ${r.proteinTarget} g) — eggs, daal, chicken, dahi or chana help.`,
-      );
-    }
-  }
-  if (Math.abs(r.balanceKg) >= 0.1) {
-    out.push(
-      r.balanceKg > 0
-        ? `Versus your plan you were about ${r.balanceKg} kg worth of calories over this week.`
-        : `Versus your plan you were about ${-r.balanceKg} kg worth of calories under this week.`,
-    );
   }
   if (r.weightChangeKg !== null) {
     out.push(
       r.weightChangeKg === 0
-        ? 'Your weight trend was flat this week.'
-        : `Your weight trend went ${r.weightChangeKg < 0 ? 'down' : 'up'} ${Math.abs(r.weightChangeKg)} kg.`,
+        ? { kind: 'good', text: 'Your weight trend was flat this week.' }
+        : {
+            kind: r.weightChangeKg < 0 ? 'down' : 'up',
+            text: `Your weight trend went ${r.weightChangeKg < 0 ? 'down' : 'up'} ${Math.abs(r.weightChangeKg)} kg.`,
+          },
     );
   }
   return out;

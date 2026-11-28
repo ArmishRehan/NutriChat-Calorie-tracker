@@ -254,7 +254,7 @@ export default function SettingsScreen() {
       <Card>
         <AppText variant="heading">Gemini AI & API key</AppText>
         <AppText variant="caption" tone="secondary">
-          Changing the key never affects your logged data — it is stored on this phone.
+          Changing the key never affects your logged data. It is stored on this phone.
         </AppText>
         <ApiKeyPanel onSaved={load} />
         <AppText tone="secondary">

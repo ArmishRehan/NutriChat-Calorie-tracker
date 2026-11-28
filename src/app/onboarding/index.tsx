@@ -9,7 +9,7 @@ import { spacing } from '@/theme/colors';
 import { useAppTheme } from '@/theme/useAppTheme';
 
 const POINTS = [
-  { icon: 'chatbubble-ellipses', text: 'Type what you ate — “2 roti with daal mash”' },
+  { icon: 'chatbubble-ellipses', text: 'Type what you ate, like “2 roti with daal mash”' },
   { icon: 'camera', text: 'Or snap a photo of your plate' },
   { icon: 'lock-closed', text: 'Your data stays on this phone' },
 ] as const;

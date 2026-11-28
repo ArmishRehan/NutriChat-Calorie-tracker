@@ -7,7 +7,9 @@ import { useAppTheme } from '@/theme/useAppTheme';
 interface ButtonProps {
   label: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'danger';
+  /** `subtleDanger`: grey button with muted red text, for quiet destructive actions. */
+  variant?: 'primary' | 'secondary' | 'danger' | 'subtleDanger';
+  size?: 'regular' | 'small';
   disabled?: boolean;
   loading?: boolean;
   accessibilityHint?: string;
@@ -17,6 +19,7 @@ export function Button({
   label,
   onPress,
   variant = 'primary',
+  size = 'regular',
   disabled,
   loading,
   accessibilityHint,
@@ -26,8 +29,14 @@ export function Button({
     primary: colors.accent,
     secondary: colors.surfaceAlt,
     danger: colors.danger,
+    subtleDanger: colors.surfaceAlt,
   }[variant];
-  const fg = variant === 'secondary' ? colors.text : colors.onAccent;
+  const fg = {
+    primary: colors.onAccent,
+    secondary: colors.text,
+    danger: colors.onAccent,
+    subtleDanger: colors.danger,
+  }[variant];
   const inactive = disabled || loading;
 
   return (
@@ -40,6 +49,7 @@ export function Button({
       onPress={onPress}
       style={({ pressed }) => [
         styles.base,
+        size === 'small' && styles.small,
         { backgroundColor: bg, opacity: inactive ? 0.5 : pressed ? 0.85 : 1 },
       ]}>
       {loading ? (
@@ -59,5 +69,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  small: { minHeight: 40, paddingHorizontal: spacing.md },
   label: { fontWeight: '600' },
 });

@@ -117,14 +117,7 @@ export function LogCard({
   };
 
   return (
-    <View
-      style={[
-        styles.card,
-        {
-          backgroundColor: colors.surface,
-          borderColor: state === 'saved' ? colors.accent : colors.border,
-        },
-      ]}>
+    <View style={[styles.card, { backgroundColor: colors.surface }]}>
       {state === 'saved' ? (
         <View style={styles.savedBadge}>
           <Ionicons name="checkmark-circle" size={18} color={colors.accent} />
@@ -138,7 +131,7 @@ export function LogCard({
               accessibilityRole="button"
               accessibilityLabel="Save as favourite"
               hitSlop={8}>
-              <Ionicons name="star-outline" size={18} color={colors.accent} />
+              <Ionicons name="star-outline" size={20} color={colors.textSecondary} />
             </Pressable>
           ) : null}
           {onEditSaved ? (
@@ -147,9 +140,7 @@ export function LogCard({
               accessibilityRole="button"
               accessibilityLabel="Edit this saved entry"
               hitSlop={8}>
-              <AppText variant="caption" tone="accent" style={styles.bold}>
-                Edit
-              </AppText>
+              <Ionicons name="pencil-outline" size={20} color={colors.textSecondary} />
             </Pressable>
           ) : null}
           {onDeleteSaved ? (
@@ -158,9 +149,7 @@ export function LogCard({
               accessibilityRole="button"
               accessibilityLabel="Delete this saved entry"
               hitSlop={8}>
-              <AppText variant="caption" tone="danger" style={styles.bold}>
-                Delete
-              </AppText>
+              <Ionicons name="trash-outline" size={20} color={colors.textSecondary} />
             </Pressable>
           ) : null}
         </View>
@@ -203,18 +192,8 @@ export function LogCard({
             </AppText>
             <ConfidenceDot level={f.confidence} />
           </View>
-          <AppText variant="caption">
-            <AppText variant="caption" style={{ color: colors.protein }}>
-              P {fmtMacro(f.proteinG)}
-            </AppText>
-            {'  '}
-            <AppText variant="caption" style={{ color: colors.carbs }}>
-              C {fmtMacro(f.carbsG)}
-            </AppText>
-            {'  '}
-            <AppText variant="caption" style={{ color: colors.fat }}>
-              F {fmtMacro(f.fatG)}
-            </AppText>
+          <AppText variant="caption" tone="secondary">
+            P {fmtMacro(f.proteinG)} · C {fmtMacro(f.carbsG)} · F {fmtMacro(f.fatG)}
           </AppText>
           {f.assumptions ? (
             <AppText variant="caption" tone="secondary" style={styles.italic}>
@@ -391,7 +370,7 @@ export function LogCard({
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
+  card: { borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
   collapsed: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -401,7 +380,7 @@ const styles = StyleSheet.create({
     padding: spacing.sm,
     gap: spacing.sm,
   },
-  savedBadge: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  savedBadge: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   item: { gap: 2, paddingVertical: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth },
   itemTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   itemMeta: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

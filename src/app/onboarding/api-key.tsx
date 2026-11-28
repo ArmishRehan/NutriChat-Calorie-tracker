@@ -35,7 +35,7 @@ export default function ApiKeyStep() {
       <StepHeader
         step={1}
         title="Connect Gemini"
-        subtitle="NutriChat uses Google’s Gemini AI to estimate your food. You need a free API key — it’s like a password that lets the app talk to Gemini."
+        subtitle="NutriChat uses Google’s Gemini AI to estimate your food. You need a free API key. It’s like a password that lets the app talk to Gemini."
       />
       <Card>
         <AppText variant="heading">How to get a key (2 minutes)</AppText>
@@ -52,7 +52,7 @@ export default function ApiKeyStep() {
       </Card>
       <Banner tone="info">
         The free tier needs no credit card. Google may use free-tier requests to improve its
-        products — see SETUP.md if you’d rather enable billing.
+        products. See SETUP.md if you’d rather enable billing.
       </Banner>
     </Screen>
   );

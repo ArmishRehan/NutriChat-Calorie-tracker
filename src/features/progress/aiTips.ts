@@ -3,6 +3,7 @@ import { AIError, userMessage } from '@/ai/errors';
 import { buildPromptContext } from '@/features/chat/buildRequest';
 import type { WeeklyReport } from '@/features/progress/report';
 import { appToday } from '@/stores/appDay';
+import { plainDashes } from '@/utils/format';
 
 /** One AI request: 2–3 friendly, practical tips from the week's numbers. Nothing is logged. */
 export async function weeklyTips(r: WeeklyReport): Promise<string> {
@@ -24,7 +25,7 @@ export async function weeklyTips(r: WeeklyReport): Promise<string> {
       message:
         'This is a question, not a log: set intent "question" and empty item lists. Based on my ' +
         'week below, give 2–3 short, specific, encouraging tips in reply_text (Pakistani food ' +
-        'swaps welcome, no medical advice):\n' +
+        'swaps welcome, no medical advice, no em dashes):\n' +
         facts,
       history: [],
       context: buildPromptContext({
@@ -38,7 +39,7 @@ export async function weeklyTips(r: WeeklyReport): Promise<string> {
         draftOpen: false,
       }),
     });
-    return res.data.reply_text;
+    return plainDashes(res.data.reply_text);
   } catch (err) {
     throw new Error(err instanceof AIError ? userMessage(err) : String(err));
   }

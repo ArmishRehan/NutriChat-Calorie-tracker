@@ -93,16 +93,18 @@ describe('weekly report', () => {
   });
 
   it('writes plain insights', () => {
-    expect(r.insights.join(' ')).not.toMatch(/of 7 days/); // 5+ days needs no nudge
-    expect(r.insights.join(' ')).toMatch(/close to your goal/);
-    expect(r.insights.join(' ')).toMatch(/420 kcal a day less than the week before/);
-    expect(r.insights.join(' ')).toMatch(/weight trend went down/);
+    expect(r.insights.map((i) => i.text).join(' ')).not.toMatch(/of 7 days/); // 5+ days needs no nudge
+    expect(r.insights.map((i) => i.text).join(' ')).toMatch(/close to your goal/);
+    expect(r.insights.map((i) => i.text).join(' ')).toMatch(
+      /420 kcal a day less than the week before/,
+    );
+    expect(r.insights.map((i) => i.text).join(' ')).toMatch(/weight trend went down/);
   });
 
   it('handles an empty week', () => {
     const empty = buildWeeklyReport(buildDays('2026-11-22', '2026-11-28', [], goals), [], []);
     expect(empty.daysLogged).toBe(0);
-    expect(empty.insights[0]).toMatch(/Nothing logged/);
+    expect(empty.insights[0]?.text).toMatch(/Nothing logged/);
   });
 });
 

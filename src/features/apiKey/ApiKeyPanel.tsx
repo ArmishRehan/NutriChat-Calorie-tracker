@@ -58,7 +58,7 @@ function connectedText(r: ConnectionTestResult): string {
   const secs = (r.latencyMs / 1000).toFixed(1);
   return r.modelId === r.preferredModelId
     ? `Connected to ${r.modelId} in ${secs} s.`
-    : `Connected in ${secs} s. ${r.preferredModelId} is busy right now, so ${r.modelId} answered — the app switches automatically.`;
+    : `Connected in ${secs} s. ${r.preferredModelId} is busy right now, so ${r.modelId} answered. The app switches automatically.`;
 }
 
 interface ApiKeyPanelProps {

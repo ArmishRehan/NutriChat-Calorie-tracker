@@ -7,7 +7,7 @@ import type { ChatMessage } from '@/db/chatRepo';
  */
 export const STALE_PENDING_MS = 15 * 60 * 1000;
 
-export const STALE_ERROR = 'Not sent — it waited too long. Tap Retry to send it now, or Remove.';
+export const STALE_ERROR = 'Not sent. It waited too long. Tap Retry to send it now, or Remove.';
 
 export function isStalePending(m: ChatMessage, now: number = Date.now()): boolean {
   if (m.role !== 'user' || m.status !== 'pending') return false;

@@ -108,7 +108,8 @@ interface ChatState {
    */
   logQuick: (
     q: { name: string; mealType: MealType | null; items: FavouriteItem[]; favouriteId?: number },
-    opts: { save: boolean },
+    /** `date`: the day to log to (defaults to the day on screen). */
+    opts: { save: boolean; date?: DateKey },
   ) => Promise<number>;
   /** Removes a card and its message entirely, with its log entries (undo of logQuick). */
   removeTurn: (assistantId: number) => Promise<void>;
@@ -462,8 +463,7 @@ export const useChatStore = create<ChatState>((set, get) => {
       set((s) => ({ messages: s.messages.filter((m) => m.id !== id) }));
     },
 
-    logQuick: async (q, { save }) => {
-      const date = get().day;
+    logQuick: async (q, { save, date = get().day }) => {
       const card: DraftCard = {
         mealType: q.mealType ?? defaultMealType(),
         foods: q.items.map((it) => ({
@@ -478,8 +478,8 @@ export const useChatStore = create<ChatState>((set, get) => {
       };
       const kcal = cardTotals(card).kcal;
       const replyText = save
-        ? `Logged ${q.name} — ${kcal} kcal.`
-        : `${q.name} — ${kcal} kcal. Adjust if needed, then tap Save.`;
+        ? `Logged ${q.name}, ${kcal} kcal.`
+        : `${q.name}, ${kcal} kcal. Adjust if needed, then tap Save.`;
       const payload: AssistantPayload = {
         ai: {
           intent: 'log_food',
@@ -511,7 +511,12 @@ export const useChatStore = create<ChatState>((set, get) => {
     },
 
     removeTurn: async (assistantId) => {
-      const all = get().messages;
+      // The turn may belong to a day that is not on screen (e.g. logged from Favourites).
+      let all = get().messages;
+      if (!all.some((m) => m.id === assistantId)) {
+        const msg = await getMessage(assistantId);
+        all = msg ? await listMessagesForDate(msg.date) : [];
+      }
       const idx = all.findIndex((m) => m.id === assistantId);
       const prev = idx > 0 ? all[idx - 1] : undefined;
       await deleteEntriesForMessage(assistantId);
@@ -545,7 +550,7 @@ export const useChatStore = create<ChatState>((set, get) => {
           weight_kg: null,
           water_ml: null,
           clarifying_question: null,
-          reply_text: 'Enter the item manually — tap it to edit.',
+          reply_text: 'Enter the item manually. Tap it to edit.',
         },
         card,
         usedModel: 'manual',

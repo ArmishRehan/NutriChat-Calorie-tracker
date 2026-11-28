@@ -12,6 +12,7 @@ import { openFavouriteEditor } from '@/features/favourites/favouritesStore';
 import { LogCard } from '@/features/log/LogCard';
 import { radius, spacing } from '@/theme/colors';
 import { useAppTheme } from '@/theme/useAppTheme';
+import { plainDashes } from '@/utils/format';
 
 function UserStatus({ m }: { m: ChatMessage }) {
   const { colors } = useAppTheme();
@@ -106,16 +107,21 @@ function MessageItemInner({ m }: { m: ChatMessage }) {
     );
   }
 
+  // When the reply carries a card, the card is the answer: skip the AI's "Logged a …" summary
+  // and only keep a follow-up question if it asked one. Plain answers still show their text.
+  const hasCard = !!(m.payload && m.cardState);
+  const bubbleText = hasCard ? (m.payload?.ai.clarifying_question ?? null) : m.text;
+
   return (
     <View style={styles.assistantWrap}>
-      {m.text ? (
+      {bubbleText ? (
         <View
           style={[
             styles.bubble,
             { backgroundColor: colors.surface, borderColor: colors.border },
             styles.assistantBubble,
           ]}>
-          <AppText>{m.text}</AppText>
+          <AppText>{plainDashes(bubbleText)}</AppText>
         </View>
       ) : null}
       {m.payload && m.cardState ? (

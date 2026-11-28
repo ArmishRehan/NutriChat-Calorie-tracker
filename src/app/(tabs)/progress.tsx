@@ -1,6 +1,8 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { Alert, Modal, Pressable, StyleSheet, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import type { ComponentProps } from 'react';
+import { ActivityIndicator, Alert, Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -28,6 +30,7 @@ import {
   isOnTarget,
   weightTrend,
   type DayPoint,
+  type InsightKind,
 } from '@/features/progress/report';
 import { ProgressBar } from '@/features/today/MacroBars';
 import { useSettingsStore } from '@/stores/settingsStore';
@@ -40,6 +43,25 @@ import { formatWeight, kgToLb, lbToKg, parseDecimal } from '@/utils/units';
 type Range = 7 | 30 | 90;
 /** Load enough history for the 90-day view plus the previous week for comparisons. */
 const HISTORY_DAYS = 97;
+
+/** The weekly card shows only the most useful observations, to keep it calm. */
+const MAX_INSIGHTS = 2;
+const INSIGHT_ICON: Record<InsightKind, ComponentProps<typeof Ionicons>['name']> = {
+  good: 'checkmark-circle-outline',
+  up: 'trending-up-outline',
+  down: 'trending-down-outline',
+  tip: 'bulb-outline',
+};
+
+/** "23 to 29 Nov", or "28 Nov to 4 Dec" across months. */
+function weekRange(from: string, to: string): string {
+  const a = fromDateKey(from);
+  const b = fromDateKey(to);
+  const month = (d: Date) => d.toLocaleDateString(undefined, { month: 'short' });
+  return a.getMonth() === b.getMonth()
+    ? `${a.getDate()} to ${b.getDate()} ${month(b)}`
+    : `${a.getDate()} ${month(a)} to ${b.getDate()} ${month(b)}`;
+}
 
 const longDate = (d: string) =>
   fromDateKey(d).toLocaleDateString(undefined, {
@@ -127,57 +149,98 @@ export default function ProgressScreen() {
 
         {/* Weekly report: last 7 days ending today. */}
         <Card>
-          <AppText variant="heading">This week</AppText>
-          <AppText variant="caption" tone="secondary">
-            {longDate(report.from)} – {longDate(report.to)}
-          </AppText>
-          <View style={styles.grid}>
-            <Stat
-              label="Avg eaten / day"
-              value={`${fmtKcal(report.avgKcal)} kcal`}
-              sub={`goal ${fmtKcal(report.avgGoal)}`}
-            />
-            <Stat
-              label="Days logged"
-              value={`${report.daysLogged} / 7`}
-              sub={`${report.daysOnTarget} on target`}
-            />
-            <Stat
-              label="Avg protein"
+          <View style={styles.headRow}>
+            <AppText variant="heading" style={styles.flex}>
+              This week
+            </AppText>
+            <AppText variant="caption" tone="secondary">
+              {weekRange(report.from, report.to)}
+            </AppText>
+          </View>
+
+          <View style={styles.hero}>
+            <AppText variant="caption" tone="secondary">
+              Average consumed per day
+            </AppText>
+            <View style={styles.heroValue}>
+              <AppText variant="title">{fmtKcal(report.avgKcal)}</AppText>
+              <AppText tone="secondary">
+                {report.avgGoal > 0 ? `/ ${fmtKcal(report.avgGoal)} kcal` : 'kcal'}
+              </AppText>
+            </View>
+            {report.avgGoal > 0 ? (
+              <View style={[styles.track, { backgroundColor: colors.surfaceAlt }]}>
+                <View
+                  style={[
+                    styles.fill,
+                    {
+                      width: `${Math.min(report.avgKcal / report.avgGoal, 1) * 100}%`,
+                      backgroundColor: colors.accent,
+                    },
+                  ]}
+                />
+              </View>
+            ) : null}
+          </View>
+
+          <View style={styles.tiles}>
+            <Tile label="Days logged" value={`${report.daysLogged}/7`} />
+            <Tile
+              label="Protein"
               value={`${report.avgProteinG} g`}
-              sub={`target ${report.proteinTarget} g`}
+              sub={report.proteinTarget > 0 ? `of ${report.proteinTarget} g` : undefined}
             />
-            <Stat
-              label="Weight trend"
+            <Tile
+              label="Weight"
               value={
                 report.weightChangeKg === null
-                  ? '—'
+                  ? 'No data'
                   : `${report.weightChangeKg > 0 ? '+' : ''}${units.weight === 'lb' ? Math.round(kgToLb(report.weightChangeKg) * 10) / 10 : report.weightChangeKg} ${units.weight}`
               }
-              sub={`exercise ${fmtKcal(report.exerciseKcal)} kcal`}
+              muted={report.weightChangeKg === null}
             />
           </View>
-          {report.insights.map((t) => (
-            <View key={t} style={styles.bullet}>
-              <AppText tone="secondary">•</AppText>
-              <AppText style={styles.flex}>{t}</AppText>
+
+          {report.insights.length > 0 ? (
+            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+          ) : null}
+          {report.insights.slice(0, MAX_INSIGHTS).map((i) => (
+            <View key={i.text} style={styles.insight}>
+              <Ionicons
+                name={INSIGHT_ICON[i.kind]}
+                size={16}
+                color={i.kind === 'good' ? colors.accent : colors.textSecondary}
+              />
+              <AppText variant="caption" style={styles.flex}>
+                {i.text}
+              </AppText>
             </View>
           ))}
+
           {tips ? (
             <View style={[styles.tips, { backgroundColor: colors.accentSoft }]}>
               <AppText variant="caption" style={styles.bold}>
                 AI tips
               </AppText>
-              <AppText>{tips}</AppText>
+              <AppText variant="caption">{tips}</AppText>
             </View>
           ) : null}
           {report.daysLogged > 0 ? (
-            <Button
-              label={tips ? 'Ask again' : 'Get AI tips for this week'}
-              variant="secondary"
+            <Pressable
               onPress={() => void askTips()}
-              loading={tipsLoading}
-            />
+              disabled={tipsLoading}
+              accessibilityRole="button"
+              hitSlop={8}
+              style={styles.tipsLink}>
+              {tipsLoading ? (
+                <ActivityIndicator size="small" color={colors.accent} />
+              ) : (
+                <Ionicons name="sparkles-outline" size={16} color={colors.accent} />
+              )}
+              <AppText variant="caption" tone="accent" style={styles.bold}>
+                {tips ? 'New tips' : 'Get AI tips'}
+              </AppText>
+            </Pressable>
           ) : null}
         </Card>
 
@@ -197,25 +260,27 @@ export default function ProgressScreen() {
         />
 
         <Card>
-          <AppText variant="heading">Calories eaten</AppText>
-          <AppText variant="caption" tone="secondary">
-            Bars = eaten. Dashed line = goal + exercise. {logged.filter(isOnTarget).length} of{' '}
-            {logged.length} logged days on target (±10%).
-          </AppText>
+          <View style={styles.headRow}>
+            <AppText variant="heading" style={styles.flex}>
+              Calories consumed
+            </AppText>
+            {logged.length > 0 ? (
+              <AppText variant="caption" tone="secondary">
+                {logged.filter(isOnTarget).length}/{logged.length} days on target
+              </AppText>
+            ) : null}
+          </View>
           <BarChart
             data={days.map((d) => ({ date: d.date, value: d.kcalIn, ref: d.budget }))}
             selected={selBar}
             onSelect={setSelBar}
             color={colors.accent}
           />
-          <AppText
-            variant="caption"
-            tone={selDay ? 'default' : 'secondary'}
-            accessibilityLiveRegion="polite">
-            {selDay
-              ? `${longDate(selDay.date)}: ${selDay.logged ? `${fmtKcal(selDay.kcalIn)} eaten` : 'nothing logged'} · goal ${fmtKcal(selDay.goal)}${selDay.kcalOut ? ` + ${fmtKcal(selDay.kcalOut)} exercise` : ''}`
-              : 'Tap a bar to see that day.'}
-          </AppText>
+          {selDay ? (
+            <AppText variant="caption" accessibilityLiveRegion="polite">
+              {`${longDate(selDay.date)}: ${selDay.logged ? `${fmtKcal(selDay.kcalIn)} kcal` : 'nothing logged'} of ${fmtKcal(selDay.budget)}`}
+            </AppText>
+          ) : null}
           <Pressable onPress={() => setShowTable((s) => !s)} accessibilityRole="button" hitSlop={8}>
             <AppText variant="caption" tone="accent">
               {showTable ? 'Hide table' : 'Show as table'}
@@ -229,7 +294,7 @@ export default function ProgressScreen() {
                     {longDate(d.date)}
                   </AppText>
                   <AppText variant="caption" style={styles.num}>
-                    {d.logged ? fmtKcal(d.kcalIn) : '—'}
+                    {d.logged ? fmtKcal(d.kcalIn) : '0'}
                   </AppText>
                   <AppText variant="caption" tone="secondary" style={styles.num}>
                     / {fmtKcal(d.budget)}
@@ -245,18 +310,19 @@ export default function ProgressScreen() {
             <AppText variant="heading" style={styles.flex}>
               Weight
             </AppText>
-            <Button label="Log weight" variant="secondary" onPress={() => setWeighing(true)} />
+            <Button
+              label="Log weight"
+              variant="secondary"
+              size="small"
+              onPress={() => setWeighing(true)}
+            />
           </View>
           {rangeWeights.length === 0 ? (
-            <AppText tone="secondary">
-              No weigh-ins in this period. Tap Log weight, or type “weight 72.4” in the chat.
+            <AppText variant="caption" tone="secondary">
+              No weigh-ins yet.
             </AppText>
           ) : (
             <>
-              <AppText variant="caption" tone="secondary">
-                Dots = weigh-ins. Line = smoothed trend
-                {targetWeight ? '. Dashed = your target' : ''}.
-              </AppText>
               <WeightChart
                 points={rangeWeights.map((w) => ({ date: w.date, value: w.weightKg }))}
                 trend={trend.map((w) => ({ date: w.date, value: w.weightKg }))}
@@ -272,7 +338,7 @@ export default function ProgressScreen() {
                 {selW
                   ? `${longDate(selW.date)}: ${formatWeight(selW.weightKg, units.weight)}`
                   : latestWeight
-                    ? `Latest ${formatWeight(latestWeight.weightKg, units.weight)} on ${longDate(latestWeight.date)}${targetWeight ? ` · target ${formatWeight(targetWeight, units.weight)}` : ''}`
+                    ? `Latest ${formatWeight(latestWeight.weightKg, units.weight)}${targetWeight ? ` · target ${formatWeight(targetWeight, units.weight)}` : ''}`
                     : ''}
               </AppText>
             </>
@@ -280,11 +346,14 @@ export default function ProgressScreen() {
         </Card>
 
         <Card>
-          <AppText variant="heading">Daily averages</AppText>
-          <AppText variant="caption" tone="secondary">
-            Over the {logged.length} logged day{logged.length === 1 ? '' : 's'} in the last {range}{' '}
-            days.
-          </AppText>
+          <View style={styles.headRow}>
+            <AppText variant="heading" style={styles.flex}>
+              Average per day
+            </AppText>
+            <AppText variant="caption" tone="secondary">
+              {logged.length} logged day{logged.length === 1 ? '' : 's'}
+            </AppText>
+          </View>
           <ProgressBar
             label="Protein"
             value={avg((d) => d.proteinG)}
@@ -332,15 +401,32 @@ export default function ProgressScreen() {
   );
 }
 
-function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
+function Tile({
+  label,
+  value,
+  sub,
+  muted,
+}: {
+  label: string;
+  value: string;
+  sub?: string;
+  muted?: boolean;
+}) {
+  const { colors } = useAppTheme();
   return (
-    <View style={styles.stat}>
-      <AppText variant="caption" tone="secondary">
+    <View style={[styles.tile, { backgroundColor: colors.surfaceAlt }]}>
+      <AppText variant="caption" tone="secondary" numberOfLines={1}>
         {label}
       </AppText>
-      <AppText style={styles.bold}>{value}</AppText>
+      <AppText
+        tone={muted ? 'secondary' : 'default'}
+        style={styles.bold}
+        numberOfLines={1}
+        adjustsFontSizeToFit>
+        {value}
+      </AppText>
       {sub ? (
-        <AppText variant="caption" tone="secondary">
+        <AppText variant="caption" tone="secondary" numberOfLines={1}>
           {sub}
         </AppText>
       ) : null}
@@ -400,10 +486,22 @@ function WeightModal({
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: spacing.md },
-  stat: { width: '50%', gap: 2 },
-  bullet: { flexDirection: 'row', gap: spacing.sm },
+  hero: { gap: spacing.xs, paddingVertical: spacing.xs },
+  heroValue: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs },
+  track: { height: 6, borderRadius: 3, overflow: 'hidden', marginTop: spacing.xs },
+  fill: { height: '100%', borderRadius: 3 },
+  tiles: { flexDirection: 'row', gap: spacing.sm },
+  tile: { flex: 1, borderRadius: 12, padding: spacing.md, gap: 2 },
+  divider: { height: StyleSheet.hairlineWidth, marginVertical: spacing.xs },
+  insight: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   tips: { borderRadius: 12, padding: spacing.md, gap: spacing.xs },
+  tipsLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    alignSelf: 'flex-start',
+    paddingTop: spacing.xs,
+  },
   headRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   tableRow: {
     flexDirection: 'row',

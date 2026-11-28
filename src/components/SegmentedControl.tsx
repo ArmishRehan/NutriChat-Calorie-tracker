@@ -37,10 +37,24 @@ export function SegmentedControl<T extends string | number>({
             accessibilityState={{ selected }}
             accessibilityLabel={opt.label}
             onPress={() => onChange(opt.value)}
-            style={[styles.item, selected && { backgroundColor: colors.accent }]}>
+            style={[
+              styles.item,
+              selected && [
+                styles.selected,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ],
+            ]}>
             <AppText
               variant="caption"
-              style={[styles.label, { color: selected ? colors.onAccent : colors.text }]}>
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+              style={[
+                styles.label,
+                selected
+                  ? { color: colors.text, fontWeight: '600' }
+                  : { color: colors.textSecondary },
+              ]}>
               {opt.label}
             </AppText>
           </Pressable>
@@ -51,14 +65,24 @@ export function SegmentedControl<T extends string | number>({
 }
 
 const styles = StyleSheet.create({
-  segment: { flexDirection: 'row', borderRadius: radius.md, padding: spacing.xs },
+  segment: { flexDirection: 'row', borderRadius: radius.md, padding: 3, gap: 2 },
   item: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 40,
-    paddingHorizontal: spacing.xs,
-    borderRadius: radius.sm,
+    minHeight: 38,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radius.sm + 2,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'transparent',
   },
-  label: { fontWeight: '600', textAlign: 'center' },
+  /** Raised "pill" for the chosen option: white on the grey track. */
+  selected: {
+    shadowColor: '#000',
+    shadowOpacity: 0.06,
+    shadowRadius: 2,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
+  },
+  label: { textAlign: 'center' },
 });

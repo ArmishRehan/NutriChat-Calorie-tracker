@@ -1,13 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
+import { CalendarModal } from '@/components/CalendarModal';
 import { useChatStore } from '@/features/chat/chatStore';
 import { spacing } from '@/theme/colors';
 import { useAppTheme } from '@/theme/useAppTheme';
-import { addDays, fromDateKey, relativeDayLabel, toDateKey } from '@/utils/date';
+import { addDays, fromDateKey, relativeDayLabel } from '@/utils/date';
 
 /**
  * ‹ Yesterday · Today › with a calendar on tap. Shared by the Today and Log tabs, so both
@@ -21,11 +21,6 @@ export function DaySwitcher() {
   const [picking, setPicking] = useState(false);
   const isToday = day === today;
   const label = relativeDayLabel(day, today);
-
-  const onPicked = (event: DateTimePickerEvent, date?: Date) => {
-    setPicking(false);
-    if (event.type === 'set' && date) void setDay(toDateKey(date));
-  };
 
   return (
     <View>
@@ -81,14 +76,14 @@ export function DaySwitcher() {
           />
         </Pressable>
       </View>
-      {picking ? (
-        <DateTimePicker
-          mode="date"
-          value={fromDateKey(day)}
-          maximumDate={fromDateKey(today)}
-          onChange={onPicked}
-        />
-      ) : null}
+      <CalendarModal
+        visible={picking}
+        value={day}
+        today={today}
+        maxDate={today}
+        onSelect={(d) => void setDay(d)}
+        onClose={() => setPicking(false)}
+      />
     </View>
   );
 }

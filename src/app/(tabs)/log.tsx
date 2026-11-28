@@ -13,8 +13,10 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { GestureDetector } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ActionSheet } from '@/components/ActionSheet';
 import { AppText } from '@/components/AppText';
 import { EmptyState } from '@/components/EmptyState';
 import { UndoBar } from '@/components/UndoBar';
@@ -23,20 +25,23 @@ import { useChatStore } from '@/features/chat/chatStore';
 import { MessageItem } from '@/features/chat/MessageItem';
 import { TypingIndicator } from '@/features/chat/TypingIndicator';
 import { DaySwitcher } from '@/features/day/DaySwitcher';
-import { favouriteNames, norm, useFavouritesStore } from '@/features/favourites/favouritesStore';
+import { norm, useFavouritesStore } from '@/features/favourites/favouritesStore';
 import {
   deletePhoto,
   pickMealPhoto,
   PhotoPermissionError,
   type PhotoSource,
 } from '@/features/photo/photos';
+import { useDaySwipe } from '@/features/day/useDaySwipe';
 import { useDaySync } from '@/features/day/useDaySync';
 import { fontSize, radius, spacing } from '@/theme/colors';
 import { useAppTheme } from '@/theme/useAppTheme';
 import { relativeDayLabel } from '@/utils/date';
 import { fmtKcal } from '@/utils/format';
 
-const MAX_CHIPS = 4;
+const MAX_CHIPS = 8;
+/** A food counts as "frequent" once it has been logged this many times recently. */
+const MIN_TIMES_LOGGED = 2;
 
 const EXAMPLES = [
   '2 roti, 1 katori daal mash and salad for lunch',
@@ -61,7 +66,7 @@ function DayHeader() {
       <DaySwitcher />
       <View style={styles.totalsRow}>
         <AppText variant="caption" tone="secondary">
-          {fmtKcal(totals.kcalIn)} eaten
+          {fmtKcal(totals.kcalIn)} consumed
           {totals.kcalOut > 0 ? ` · ${fmtKcal(totals.kcalOut)} burned` : ''}
         </AppText>
         {goal > 0 ? (
@@ -76,10 +81,9 @@ function DayHeader() {
   );
 }
 
-/** Favourites and frequent foods as one-tap chips; each adds an editable card to the chat. */
-function QuickChips() {
+/** The most frequently logged foods as one-tap chips; each adds an editable card to the chat. */
+function FrequentChips() {
   const { colors } = useAppTheme();
-  const favourites = useFavouritesStore((s) => s.favourites);
   const recents = useFavouritesStore((s) => s.recents);
   const load = useFavouritesStore((s) => s.load);
   const logQuick = useChatStore((s) => s.logQuick);
@@ -90,54 +94,37 @@ function QuickChips() {
     }, [load]),
   );
 
-  const starred = favouriteNames(favourites);
-  const chips = [
-    ...favourites.slice(0, MAX_CHIPS).map((f) => ({
-      key: `f-${f.id}`,
-      label: f.name,
-      star: true,
-      onPress: () =>
-        void logQuick(
-          { name: f.name, mealType: f.mealType, items: f.items, favouriteId: f.id },
-          { save: false },
-        ),
-    })),
-    ...recents
-      .filter((r) => !starred.has(norm(r.name)))
-      .map((r) => ({
-        key: `r-${norm(r.name)}`,
-        label: r.name,
-        star: false,
-        onPress: () =>
-          void logQuick({ name: r.name, mealType: r.mealType, items: [r] }, { save: false }),
-      })),
-  ].slice(0, MAX_CHIPS * 2);
-  if (chips.length === 0) return null;
+  // Already sorted by how often each food was logged (most first).
+  const frequent = recents.filter((r) => r.timesLogged >= MIN_TIMES_LOGGED).slice(0, MAX_CHIPS);
+  if (frequent.length === 0) return null;
 
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
-      contentContainerStyle={styles.chipRow}
+    <View
       style={[styles.chipBar, { borderTopColor: colors.border, backgroundColor: colors.surface }]}>
-      {chips.map((c) => (
-        <Pressable
-          key={c.key}
-          onPress={c.onPress}
-          accessibilityRole="button"
-          accessibilityLabel={`Add ${c.label}`}
-          style={[
-            styles.quickChip,
-            { borderColor: colors.border, backgroundColor: colors.surfaceAlt },
-          ]}>
-          {c.star ? <Ionicons name="star" size={12} color={colors.accent} /> : null}
-          <AppText variant="caption" numberOfLines={1}>
-            {c.label}
-          </AppText>
-        </Pressable>
-      ))}
-    </ScrollView>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.chipRow}>
+        {frequent.map((r) => (
+          <Pressable
+            key={norm(r.name)}
+            onPress={() =>
+              void logQuick({ name: r.name, mealType: r.mealType, items: [r] }, { save: false })
+            }
+            accessibilityRole="button"
+            accessibilityLabel={`Add ${r.name}`}
+            style={[
+              styles.quickChip,
+              { borderColor: colors.border, backgroundColor: colors.surfaceAlt },
+            ]}>
+            <AppText variant="caption" numberOfLines={1}>
+              {r.name}
+            </AppText>
+          </Pressable>
+        ))}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -157,9 +144,11 @@ export default function LogScreen() {
   /** A photo chosen but not sent yet (shown above the input, can be removed). */
   const [photo, setPhoto] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
+  const [photoMenu, setPhotoMenu] = useState(false);
   const listRef = useRef<FlatList<ChatRow>>(null);
 
   useDaySync();
+  const daySwipe = useDaySwipe();
 
   // Newest first for an inverted list (keeps the latest message pinned above the input).
   // Discarded/deleted turns are hidden so the chat only shows what counts.
@@ -196,16 +185,7 @@ export default function LogScreen() {
     }
   };
 
-  const addPhoto = () =>
-    Alert.alert(
-      'Add a photo of your meal',
-      'The AI estimates what it sees. Add a note if you like.',
-      [
-        { text: 'Take photo', onPress: () => void takeOrPick('camera') },
-        { text: 'Choose from gallery', onPress: () => void takeOrPick('library') },
-        { text: 'Cancel', style: 'cancel' },
-      ],
-    );
+  const addPhoto = () => setPhotoMenu(true);
 
   const removePhoto = () => {
     deletePhoto(photo);
@@ -216,63 +196,67 @@ export default function LogScreen() {
     <SafeAreaView edges={['top']} style={[styles.root, { backgroundColor: colors.background }]}>
       <DayHeader />
       <KeyboardAvoidingView behavior="padding" style={styles.root}>
-        {loaded && visible.length === 0 ? (
-          <View style={styles.empty}>
-            <EmptyState
-              icon="chatbubbles-outline"
-              title={isToday ? 'Tell me what you ate' : 'Nothing logged on this day'}
-              message={
-                isToday
-                  ? 'Type naturally — desi portions like katori, plate and roti are understood.'
-                  : 'Anything you type here is logged to this day.'
-              }
-            />
-            {isToday ? (
-              <View style={styles.examples}>
-                <Pressable
-                  onPress={addPhoto}
-                  accessibilityRole="button"
-                  style={[
-                    styles.chip,
-                    styles.photoChip,
-                    { borderColor: colors.accent, backgroundColor: colors.surface },
-                  ]}>
-                  <Ionicons name="camera-outline" size={16} color={colors.accent} />
-                  <AppText variant="caption" tone="accent">
-                    Snap a photo of your plate
-                  </AppText>
-                </Pressable>
-                {EXAMPLES.map((e) => (
-                  <Pressable
-                    key={e}
-                    onPress={() => submit(e)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Send example: ${e}`}
-                    style={[
-                      styles.chip,
-                      { borderColor: colors.border, backgroundColor: colors.surface },
-                    ]}>
-                    <AppText variant="caption">{e}</AppText>
-                  </Pressable>
-                ))}
+        <GestureDetector gesture={daySwipe}>
+          <View style={styles.root}>
+            {loaded && visible.length === 0 ? (
+              <View style={styles.empty}>
+                <EmptyState
+                  icon="chatbubbles-outline"
+                  title={isToday ? 'Tell me what you ate' : 'Nothing logged on this day'}
+                  message={
+                    isToday
+                      ? 'Type naturally. Desi portions like katori, plate and roti are understood.'
+                      : 'Anything you type here is logged to this day.'
+                  }
+                />
+                {isToday ? (
+                  <View style={styles.examples}>
+                    <Pressable
+                      onPress={addPhoto}
+                      accessibilityRole="button"
+                      style={[
+                        styles.chip,
+                        styles.photoChip,
+                        { borderColor: colors.accent, backgroundColor: colors.surface },
+                      ]}>
+                      <Ionicons name="camera-outline" size={16} color={colors.accent} />
+                      <AppText variant="caption" tone="accent">
+                        Snap a photo of your plate
+                      </AppText>
+                    </Pressable>
+                    {EXAMPLES.map((e) => (
+                      <Pressable
+                        key={e}
+                        onPress={() => submit(e)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Send example: ${e}`}
+                        style={[
+                          styles.chip,
+                          { borderColor: colors.border, backgroundColor: colors.surface },
+                        ]}>
+                        <AppText variant="caption">{e}</AppText>
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : null}
               </View>
-            ) : null}
+            ) : (
+              <FlatList
+                ref={listRef}
+                inverted
+                data={rows}
+                keyExtractor={(r) => r.key}
+                contentContainerStyle={styles.list}
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
+                ListHeaderComponent={thinkingHere ? <TypingIndicator /> : undefined}
+                renderItem={({ item }) => <MessageItem m={item.m} />}
+              />
+            )}
           </View>
-        ) : (
-          <FlatList
-            ref={listRef}
-            inverted
-            data={rows}
-            keyExtractor={(r) => r.key}
-            contentContainerStyle={styles.list}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
-            ListHeaderComponent={thinkingHere ? <TypingIndicator /> : undefined}
-            renderItem={({ item }) => <MessageItem m={item.m} />}
-          />
-        )}
+        </GestureDetector>
 
-        {!photo && !text ? <QuickChips /> : null}
+        {!photo && !text ? <FrequentChips /> : null}
         {photo ? (
           <View
             style={[
@@ -339,6 +323,24 @@ export default function LogScreen() {
             />
           </Pressable>
         </View>
+        <ActionSheet
+          visible={photoMenu}
+          title="Add a photo of your meal"
+          message="The AI estimates what it sees. Add a note if you like."
+          options={[
+            {
+              label: 'Take photo',
+              icon: 'camera-outline',
+              onPress: () => void takeOrPick('camera'),
+            },
+            {
+              label: 'Choose from gallery',
+              icon: 'images-outline',
+              onPress: () => void takeOrPick('library'),
+            },
+          ]}
+          onClose={() => setPhotoMenu(false)}
+        />
         {lastRemoved ? (
           <UndoBar
             token={lastRemoved.id}
@@ -392,8 +394,12 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     fontSize: fontSize.md,
   },
-  chipBar: { flexGrow: 0, borderTopWidth: StyleSheet.hairlineWidth },
-  chipRow: { gap: spacing.sm, paddingHorizontal: spacing.sm, paddingVertical: spacing.sm },
+  chipBar: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.md,
+  },
+  chipRow: { gap: spacing.sm, paddingHorizontal: spacing.sm },
   quickChip: {
     flexDirection: 'row',
     alignItems: 'center',

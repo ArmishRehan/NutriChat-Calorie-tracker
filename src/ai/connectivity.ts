@@ -51,7 +51,7 @@ export function explainReachability(r: ReachabilityReport, detail?: string): str
     return `This phone couldn’t reach the internet from inside the app. Check Wi-Fi/mobile data, and turn off any VPN or “Private DNS” setting, then try again.${tech}`;
   }
   if (r.internet && !r.gemini) {
-    return `Your internet works, but Google’s Gemini server (generativelanguage.googleapis.com) is blocked from this phone. A VPN, ad-blocker, “Private DNS” setting or network firewall is the usual cause — try mobile data or turn those off.${tech}\nGemini probe: ${r.geminiError ?? ''}`;
+    return `Your internet works, but Google’s Gemini server (generativelanguage.googleapis.com) is blocked from this phone. A VPN, ad-blocker, “Private DNS” setting or network firewall is the usual cause. Try mobile data or turn those off.${tech}\nGemini probe: ${r.geminiError ?? ''}`;
   }
   return `Gemini is reachable, but this request failed. Please try again; if it keeps happening, send this to the developer.${tech}`;
 }

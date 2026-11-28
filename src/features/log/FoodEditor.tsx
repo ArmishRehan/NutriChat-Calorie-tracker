@@ -19,6 +19,24 @@ type Strings = Record<NumField, string> & { name: string; unit: string };
 
 const toStr = (n: number | null) => (n === null ? '' : String(n));
 
+/** The typed values as numbers; blanks fall back to `base` for amounts and 0 / null otherwise. */
+function fromStrings(base: DraftFood, v: Strings): DraftFood {
+  const num = (s: string) => parseDecimal(s);
+  const opt = (s: string) => (s.trim() === '' ? null : num(s));
+  return {
+    ...base,
+    quantity: num(v.quantity) ?? base.quantity,
+    grams: opt(v.grams),
+    kcal: num(v.kcal) ?? 0,
+    proteinG: num(v.proteinG) ?? 0,
+    carbsG: num(v.carbsG) ?? 0,
+    fatG: num(v.fatG) ?? 0,
+    fiberG: opt(v.fiberG),
+    sugarG: opt(v.sugarG),
+    sodiumMg: opt(v.sodiumMg),
+  };
+}
+
 function toStrings(f: DraftFood): Strings {
   return {
     name: f.name,
@@ -48,20 +66,30 @@ interface FoodEditorProps {
 
 /**
  * Edit one food line. With "Scale nutrition" on, changing quantity or grams rescales every
- * nutrient proportionally from the values the editor opened with (no compounding rounding).
+ * nutrient proportionally from a fixed base (no compounding rounding). The base is the values
+ * the editor opened with, or the user's own numbers once they type a nutrient by hand.
+ * New items start empty, so there is nothing to scale and the toggle is hidden.
  */
 export function FoodEditor({ item, isNew, onSave, onCancel, meal, onDelete }: FoodEditorProps) {
   const { colors } = useAppTheme();
-  const [base] = useState(item);
+  const [base, setBase] = useState(item);
+  /** A nutrient was typed by hand since the base was taken. */
+  const [edited, setEdited] = useState(false);
   const [v, setV] = useState<Strings>(() => toStrings(item));
-  const [scale, setScale] = useState(true);
+  const [scale, setScale] = useState(!isNew);
   const [error, setError] = useState<string | null>(null);
   const [mealType, setMealType] = useState(meal);
 
   const setAmount = (field: 'quantity' | 'grams', text: string) => {
     const n = parseDecimal(text);
     if (scale && n !== null && n > 0) {
-      const scaled = editFood(base, { [field]: n });
+      let from = base;
+      if (edited) {
+        from = fromStrings(base, v);
+        setBase(from);
+        setEdited(false);
+      }
+      const scaled = editFood(from, { [field]: n });
       setV({ ...toStrings(scaled), name: v.name, unit: v.unit, [field]: text });
     } else {
       setV({ ...v, [field]: text });
@@ -77,23 +105,15 @@ export function FoodEditor({ item, isNew, onSave, onCancel, meal, onDelete }: Fo
       if (n === null || n < 0)
         return setError('Quantity, calories and macros must be numbers ≥ 0.');
     }
-    const opt = (s: string) => (s.trim() === '' ? null : num(s));
+    const values = fromStrings(base, v);
     onSave(
       {
-        ...base,
+        // Keeps the AI's confidence/assumptions so the user still sees what it assumed.
+        ...values,
         name: v.name.trim(),
         unit: v.unit.trim() || 'serving',
         quantity: num(v.quantity) ?? 1,
-        grams: opt(v.grams),
-        kcal: Math.round(num(v.kcal) ?? 0),
-        proteinG: num(v.proteinG) ?? 0,
-        carbsG: num(v.carbsG) ?? 0,
-        fatG: num(v.fatG) ?? 0,
-        fiberG: opt(v.fiberG),
-        sugarG: opt(v.sugarG),
-        sodiumMg: opt(v.sodiumMg),
-        // A manual edit makes the AI's confidence/assumptions moot only if values changed a lot;
-        // keep them so the user still sees what the AI assumed.
+        kcal: Math.round(values.kcal),
       },
       mealType,
     );
@@ -104,9 +124,11 @@ export function FoodEditor({ item, isNew, onSave, onCancel, meal, onDelete }: Fo
       flex={flex}
       label={label}
       value={v[key]}
-      onChangeText={(t) =>
-        key === 'quantity' || key === 'grams' ? setAmount(key, t) : setV({ ...v, [key]: t })
-      }
+      onChangeText={(t) => {
+        if (key === 'quantity' || key === 'grams') return setAmount(key, t);
+        setV({ ...v, [key]: t });
+        setEdited(true);
+      }}
       keyboardType="decimal-pad"
       suffix={suffix}
     />
@@ -154,15 +176,21 @@ export function FoodEditor({ item, isNew, onSave, onCancel, meal, onDelete }: Fo
               />
               {field('grams', 'Weight', 'g')}
             </View>
-            <View style={styles.switchRow}>
-              <AppText style={styles.flex}>Scale nutrition with quantity / weight</AppText>
-              <Switch
-                value={scale}
-                onValueChange={setScale}
-                trackColor={{ true: colors.accent, false: colors.border }}
-                accessibilityLabel="Scale nutrition with quantity or weight"
-              />
-            </View>
+            {!isNew ? (
+              <View style={styles.switchRow}>
+                <AppText variant="caption" tone="secondary" style={styles.flex}>
+                  Scale nutrition with quantity / weight
+                </AppText>
+                <Switch
+                  value={scale}
+                  onValueChange={setScale}
+                  trackColor={{ true: colors.accent, false: colors.border }}
+                  thumbColor={colors.surface}
+                  ios_backgroundColor={colors.border}
+                  accessibilityLabel="Scale nutrition with quantity or weight"
+                />
+              </View>
+            ) : null}
             {field('kcal', 'Calories', 'kcal', false)}
             <View style={styles.row}>
               {field('proteinG', 'Protein', 'g')}
@@ -180,8 +208,16 @@ export function FoodEditor({ item, isNew, onSave, onCancel, meal, onDelete }: Fo
               </AppText>
             ) : null}
             {error ? <AppText tone="danger">{error}</AppText> : null}
-            <Button label={isNew ? 'Add' : 'Done'} onPress={save} />
-            {onDelete ? <Button label="Delete item" variant="danger" onPress={onDelete} /> : null}
+            <View style={styles.actions}>
+              {onDelete ? (
+                <View style={styles.flex}>
+                  <Button label="Delete" variant="subtleDanger" size="small" onPress={onDelete} />
+                </View>
+              ) : null}
+              <View style={styles.flex}>
+                <Button label={isNew ? 'Add' : 'Done'} size="small" onPress={save} />
+              </View>
+            </View>
           </ScrollView>
         </SafeAreaView>
       </View>
@@ -196,5 +232,6 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   row: { flexDirection: 'row', gap: spacing.sm },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  actions: { flexDirection: 'row', gap: spacing.sm, paddingTop: spacing.xs },
   flex: { flex: 1 },
 });

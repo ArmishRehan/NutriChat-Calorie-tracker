@@ -67,7 +67,7 @@ export default function FavouriteEditScreen() {
       if (meal === 'any' && res.mealType) setMeal(res.mealType);
       if (!name.trim()) setName(describe.trim().slice(0, 40));
       setDescribe('');
-      setNote('Added — tap an item to adjust it.');
+      setNote('Added. Tap an item to adjust it.');
     } catch (err) {
       setNote(err instanceof Error ? err.message : String(err));
     } finally {
