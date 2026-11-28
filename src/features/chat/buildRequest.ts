@@ -2,6 +2,7 @@ import type { ChatTurn } from '@/ai/NutritionAI';
 import type { PromptContext } from '@/ai/prompts';
 import type { ChatMessage } from '@/db/chatRepo';
 import type { DailyTotals } from '@/db/logRepo';
+import { visibleMessages } from '@/features/chat/chatRows';
 import { cardToAIJson } from '@/features/log/draft';
 import { ageOn } from '@/features/profile/calc';
 import { fromDateKey, type DateKey } from '@/utils/date';
@@ -21,7 +22,8 @@ export function buildHistory(
   history: ChatTurn[];
   draftOpen: boolean;
 } {
-  const before = messages.filter(
+  // What the user discarded or deleted is gone from the conversation, for the AI too.
+  const before = visibleMessages(messages).filter(
     (m) =>
       m.id < current.id &&
       m.date === current.date &&

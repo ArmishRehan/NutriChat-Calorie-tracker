@@ -81,7 +81,6 @@ function MessageItemInner({ m }: { m: ChatMessage }) {
   const updateCard = useChatStore((s) => s.updateCard);
   const saveCard = useChatStore((s) => s.saveCard);
   const discardCard = useChatStore((s) => s.discardCard);
-  const restoreCard = useChatStore((s) => s.restoreCard);
   const unsaveCard = useChatStore((s) => s.unsaveCard);
   const deleteSavedCard = useChatStore((s) => s.deleteSavedCard);
 
@@ -112,11 +111,9 @@ function MessageItemInner({ m }: { m: ChatMessage }) {
         <LogCard
           card={m.payload.card}
           state={m.cardState}
-          superseded={!!m.payload.supersededBy}
           onChange={(card) => updateCard(m.id, card)}
           onSave={() => saveCard(m.id)}
           onDiscard={() => void discardCard(m.id)}
-          onRestore={() => void restoreCard(m.id)}
           onEditSaved={() => void unsaveCard(m.id)}
           onDeleteSaved={() => void deleteSavedCard(m.id)}
         />

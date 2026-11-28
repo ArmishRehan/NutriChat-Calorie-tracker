@@ -1,9 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
-  AppState,
   FlatList,
   KeyboardAvoidingView,
   Pressable,
@@ -15,13 +12,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
 import { EmptyState } from '@/components/EmptyState';
-import { buildChatRows, type ChatRow } from '@/features/chat/chatRows';
+import { UndoBar } from '@/components/UndoBar';
+import { buildChatRows, visibleMessages, type ChatRow } from '@/features/chat/chatRows';
 import { useChatStore } from '@/features/chat/chatStore';
 import { MessageItem } from '@/features/chat/MessageItem';
 import { TypingIndicator } from '@/features/chat/TypingIndicator';
+import { DaySwitcher } from '@/features/day/DaySwitcher';
+import { useDaySync } from '@/features/day/useDaySync';
 import { fontSize, radius, spacing } from '@/theme/colors';
 import { useAppTheme } from '@/theme/useAppTheme';
-import { addDays, fromDateKey, relativeDayLabel, toDateKey } from '@/utils/date';
+import { relativeDayLabel } from '@/utils/date';
 import { fmtKcal } from '@/utils/format';
 
 const EXAMPLES = [
@@ -31,74 +31,20 @@ const EXAMPLES = [
   'weight 72.4',
 ];
 
-/** ‹ Yesterday · Today › switcher (tap the date to pick any day) plus that day's totals. */
+/** The shared day switcher plus that day's totals. */
 function DayHeader() {
   const { colors } = useAppTheme();
-  const day = useChatStore((s) => s.day);
   const totals = useChatStore((s) => s.totals);
   const targets = useChatStore((s) => s.targets);
-  const setDay = useChatStore((s) => s.setDay);
-  const today = useChatStore((s) => s.currentDay);
-  const [picking, setPicking] = useState(false);
-  const isToday = day === today;
   const goal = targets?.kcal ?? 0;
   const remaining = goal - totals.kcalIn + totals.kcalOut;
-  const label = relativeDayLabel(day, today);
-
-  const onPicked = (event: DateTimePickerEvent, date?: Date) => {
-    setPicking(false);
-    if (event.type === 'set' && date) void setDay(toDateKey(date));
-  };
-
   return (
     <View
       style={[
         styles.header,
         { backgroundColor: colors.surface, borderBottomColor: colors.border },
       ]}>
-      <View style={styles.dayRow}>
-        <Pressable
-          onPress={() => void setDay(addDays(day, -1))}
-          accessibilityRole="button"
-          accessibilityLabel="Previous day"
-          hitSlop={12}
-          style={styles.arrow}>
-          <Ionicons name="chevron-back" size={24} color={colors.accent} />
-        </Pressable>
-        <Pressable
-          onPress={() => setPicking(true)}
-          accessibilityRole="button"
-          accessibilityLabel={`Showing ${label}. Pick another day`}
-          style={styles.dayLabel}>
-          <View style={styles.dayTitle}>
-            <AppText style={styles.bold}>{label}</AppText>
-            <Ionicons name="calendar-outline" size={16} color={colors.textSecondary} />
-          </View>
-          {!isToday ? (
-            <AppText variant="caption" tone="secondary">
-              {fromDateKey(day).toLocaleDateString(undefined, {
-                weekday: 'long',
-                day: 'numeric',
-                month: 'long',
-              })}
-            </AppText>
-          ) : null}
-        </Pressable>
-        <Pressable
-          onPress={() => void setDay(addDays(day, 1))}
-          disabled={isToday}
-          accessibilityRole="button"
-          accessibilityLabel="Next day"
-          accessibilityState={{ disabled: isToday }}
-          hitSlop={12}
-          style={styles.arrow}>
-          <Ionicons
-            name="chevron-forward"
-            size={24}
-            color={isToday ? colors.border : colors.accent}
-          />
-        </Pressable>
-      </View>
+      <DaySwitcher />
       <View style={styles.totalsRow}>
         <AppText variant="caption" tone="secondary">
           {fmtKcal(totals.kcalIn)} eaten
@@ -111,26 +57,7 @@ function DayHeader() {
             {remaining >= 0 ? `${fmtKcal(remaining)} left` : `${fmtKcal(-remaining)} over`}
           </AppText>
         ) : null}
-        {!isToday ? (
-          <Pressable
-            onPress={() => void setDay(today)}
-            accessibilityRole="button"
-            accessibilityLabel="Back to today"
-            hitSlop={8}>
-            <AppText variant="caption" tone="accent" style={styles.bold}>
-              Back to today
-            </AppText>
-          </Pressable>
-        ) : null}
       </View>
-      {picking ? (
-        <DateTimePicker
-          mode="date"
-          value={fromDateKey(day)}
-          maximumDate={fromDateKey(today)}
-          onChange={onPicked}
-        />
-      ) : null}
     </View>
   );
 }
@@ -141,35 +68,23 @@ export default function LogScreen() {
   const messages = useChatStore((s) => s.messages);
   const thinkingFor = useChatStore((s) => s.thinkingFor);
   const send = useChatStore((s) => s.send);
-  const load = useChatStore((s) => s.load);
-  const syncToday = useChatStore((s) => s.syncToday);
+  const lastRemoved = useChatStore((s) => s.lastRemoved);
+  const undoRemove = useChatStore((s) => s.undoRemove);
+  const clearLastRemoved = useChatStore((s) => s.clearLastRemoved);
   const day = useChatStore((s) => s.day);
   const currentDay = useChatStore((s) => s.currentDay);
   const isToday = day === currentDay;
   const [text, setText] = useState('');
   const listRef = useRef<FlatList<ChatRow>>(null);
 
-  useEffect(() => {
-    if (!loaded) load().catch((err: unknown) => console.error('chat load failed', err));
-  }, [loaded, load]);
-
-  // After the day changes (or the "New day starts at" setting), move on from yesterday's chat.
-  useFocusEffect(
-    useCallback(() => {
-      void syncToday();
-    }, [syncToday]),
-  );
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'active') void syncToday();
-    });
-    return () => sub.remove();
-  }, [syncToday]);
+  useDaySync();
 
   // Newest first for an inverted list (keeps the latest message pinned above the input).
-  const rows = useMemo(() => buildChatRows(messages), [messages]);
+  // Discarded/deleted turns are hidden so the chat only shows what counts.
+  const visible = useMemo(() => visibleMessages(messages), [messages]);
+  const rows = useMemo(() => buildChatRows(visible), [visible]);
   // The typing dots belong to the day whose message is being analysed.
-  const thinkingHere = thinkingFor !== null && messages.some((m) => m.id === thinkingFor);
+  const thinkingHere = thinkingFor !== null && visible.some((m) => m.id === thinkingFor);
 
   const submit = (value = text) => {
     if (!value.trim()) return;
@@ -182,7 +97,7 @@ export default function LogScreen() {
     <SafeAreaView edges={['top']} style={[styles.root, { backgroundColor: colors.background }]}>
       <DayHeader />
       <KeyboardAvoidingView behavior="padding" style={styles.root}>
-        {loaded && messages.length === 0 ? (
+        {loaded && visible.length === 0 ? (
           <View style={styles.empty}>
             <EmptyState
               icon="chatbubbles-outline"
@@ -259,6 +174,14 @@ export default function LogScreen() {
             />
           </Pressable>
         </View>
+        {lastRemoved ? (
+          <UndoBar
+            token={lastRemoved.id}
+            message={lastRemoved.wasSaved ? 'Entry deleted' : 'Discarded'}
+            onUndo={() => void undoRemove()}
+            onDismiss={clearLastRemoved}
+          />
+        ) : null}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -271,10 +194,6 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  dayRow: { flexDirection: 'row', alignItems: 'center' },
-  arrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  dayLabel: { flex: 1, alignItems: 'center', paddingVertical: spacing.xs },
-  dayTitle: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   totalsRow: {
     flexDirection: 'row',
     justifyContent: 'center',

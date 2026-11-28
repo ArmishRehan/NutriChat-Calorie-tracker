@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { MealType } from '@/ai/schema';
 import { AppText } from '@/components/AppText';
@@ -39,11 +39,9 @@ const MEAL_LABEL: Record<MealType, string> = {
 interface LogCardProps {
   card: DraftCard;
   state: CardState;
-  superseded?: boolean;
   onChange: (card: DraftCard) => void;
   onSave: () => void;
   onDiscard: () => void;
-  onRestore: () => void;
   /** Saved card: take the entries out of the log and edit the card again. */
   onEditSaved?: () => void;
   /** Saved card: remove the entries from the log. */
@@ -67,11 +65,9 @@ function ConfidenceDot({ level }: { level: DraftFood['confidence'] }) {
 export function LogCard({
   card,
   state,
-  superseded,
   onChange,
   onSave,
   onDiscard,
-  onRestore,
   onEditSaved,
   onDeleteSaved,
 }: LogCardProps) {
@@ -83,22 +79,8 @@ export function LogCard({
   const editable = state === 'draft';
   const totals = cardTotals(card);
 
-  if (state === 'discarded') {
-    return (
-      <View style={[styles.collapsed, { borderColor: colors.border }]}>
-        <AppText variant="caption" tone="secondary" style={styles.flex}>
-          {superseded ? 'Replaced by the updated card below.' : 'Discarded — nothing was logged.'}
-        </AppText>
-        {!superseded ? (
-          <Pressable onPress={onRestore} accessibilityRole="button" hitSlop={8}>
-            <AppText variant="caption" tone="accent">
-              Restore
-            </AppText>
-          </Pressable>
-        ) : null}
-      </View>
-    );
-  }
+  // Discarded / replaced cards are hidden from the chat (see visibleMessages).
+  if (state === 'discarded') return null;
 
   const updateFood = (item: DraftFood) => {
     const exists = card.foods.some((f) => f.id === item.id);
@@ -160,12 +142,7 @@ export function LogCard({
           ) : null}
           {onDeleteSaved ? (
             <Pressable
-              onPress={() =>
-                Alert.alert('Delete these entries?', 'They will be removed from today’s log.', [
-                  { text: 'Cancel', style: 'cancel' },
-                  { text: 'Delete', style: 'destructive', onPress: onDeleteSaved },
-                ])
-              }
+              onPress={onDeleteSaved}
               accessibilityRole="button"
               accessibilityLabel="Delete this saved entry"
               hitSlop={8}>

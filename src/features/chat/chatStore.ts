@@ -69,13 +69,16 @@ interface ChatState {
   updateCard: (assistantId: number, card: DraftCard) => void;
   saveCard: (assistantId: number) => Promise<void>;
   discardCard: (assistantId: number) => Promise<void>;
-  restoreCard: (assistantId: number) => Promise<void>;
   /** Saved card → removes its log entries and makes it editable again. */
   unsaveCard: (assistantId: number) => Promise<void>;
   /** Saved card → removes its log entries and marks it discarded. */
   deleteSavedCard: (assistantId: number) => Promise<void>;
   /** Deletes a user message that failed or is waiting (e.g. repeated attempts). */
   removeMessage: (userMessageId: number) => Promise<void>;
+  /** The card just discarded/deleted, so the user can undo it for a few seconds. */
+  lastRemoved: { id: number; wasSaved: boolean } | null;
+  undoRemove: () => Promise<void>;
+  clearLastRemoved: () => void;
   /** Adds an empty editable card for manual entry (e.g. after a malformed AI reply). */
   addManualCard: (afterUserMessageId?: number) => Promise<void>;
 }
@@ -239,6 +242,7 @@ export const useChatStore = create<ChatState>((set, get) => {
     thinkingFor: null,
     totals: EMPTY_TOTALS,
     targets: null,
+    lastRemoved: null,
 
     load: async () => {
       const currentDay = appToday();
@@ -355,7 +359,19 @@ export const useChatStore = create<ChatState>((set, get) => {
     discardCard: async (id) => {
       await updateMessage(id, { cardState: 'discarded' });
       patchMessage(id, { cardState: 'discarded' });
+      set({ lastRemoved: { id, wasSaved: false } });
     },
+
+    undoRemove: async () => {
+      const r = get().lastRemoved;
+      set({ lastRemoved: null });
+      if (!r) return;
+      await updateMessage(r.id, { cardState: 'draft' });
+      patchMessage(r.id, { cardState: 'draft' });
+      if (r.wasSaved) await get().saveCard(r.id);
+    },
+
+    clearLastRemoved: () => set({ lastRemoved: null }),
 
     unsaveCard: async (id) => {
       await deleteEntriesForMessage(id);
@@ -368,6 +384,7 @@ export const useChatStore = create<ChatState>((set, get) => {
       await deleteEntriesForMessage(id);
       await updateMessage(id, { cardState: 'discarded' });
       patchMessage(id, { cardState: 'discarded' });
+      set({ lastRemoved: { id, wasSaved: true } });
       await get().refreshTotals();
     },
 
@@ -376,11 +393,6 @@ export const useChatStore = create<ChatState>((set, get) => {
       forcedIds.delete(id);
       await deleteMessage(id);
       set((s) => ({ messages: s.messages.filter((m) => m.id !== id) }));
-    },
-
-    restoreCard: async (id) => {
-      await updateMessage(id, { cardState: 'draft' });
-      patchMessage(id, { cardState: 'draft' });
     },
 
     addManualCard: async (afterUserMessageId) => {
