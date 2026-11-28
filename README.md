@@ -3,7 +3,7 @@
 A personal AI calorie & macro tracker. Log meals by chatting or snapping a photo; Gemini estimates
 calories and macros (tuned for Pakistani / South Asian food). All data stays on the phone.
 
-> Status: **Milestone 6 — favourites & recents.** Save items/meals as favourites (☆ on cards, "Save as favourite" on Today), Favourites tab with one-tap Log + Undo, recent foods, quick chips above the chat, and the AI knows your favourites. Plus photo logging (M5) and the Today dashboard (M4).
+> Status: **Milestone 7 — progress & weekly report.** Weekly report (averages, days on target, protein, balance vs plan, weight trend, plain-English insights, optional AI tips), calorie bars vs goal, weight chart with smoothed trend, 7/30/90-day ranges, table view, log weight. Plus favourites (M6), photos (M5), Today (M4).
 
 ## Requirements
 
