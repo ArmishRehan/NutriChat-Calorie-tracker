@@ -13,6 +13,8 @@ export interface AssistantPayload {
   usedModel: string;
   /** How long the estimate took (ms). */
   latencyMs?: number;
+  /** The photo this card was estimated from (stored in the app), if any. */
+  photoUri?: string | null;
   /** Set when a later reply replaced this draft ("actually 3 roti"). */
   supersededBy?: number;
 }

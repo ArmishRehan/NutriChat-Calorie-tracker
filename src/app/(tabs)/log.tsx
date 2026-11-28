@@ -1,6 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMemo, useRef, useState } from 'react';
+import { Image } from 'expo-image';
 import {
+  ActivityIndicator,
+  Alert,
   FlatList,
   KeyboardAvoidingView,
   Pressable,
@@ -18,6 +21,12 @@ import { useChatStore } from '@/features/chat/chatStore';
 import { MessageItem } from '@/features/chat/MessageItem';
 import { TypingIndicator } from '@/features/chat/TypingIndicator';
 import { DaySwitcher } from '@/features/day/DaySwitcher';
+import {
+  deletePhoto,
+  pickMealPhoto,
+  PhotoPermissionError,
+  type PhotoSource,
+} from '@/features/photo/photos';
 import { useDaySync } from '@/features/day/useDaySync';
 import { fontSize, radius, spacing } from '@/theme/colors';
 import { useAppTheme } from '@/theme/useAppTheme';
@@ -75,6 +84,9 @@ export default function LogScreen() {
   const currentDay = useChatStore((s) => s.currentDay);
   const isToday = day === currentDay;
   const [text, setText] = useState('');
+  /** A photo chosen but not sent yet (shown above the input, can be removed). */
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
   const listRef = useRef<FlatList<ChatRow>>(null);
 
   useDaySync();
@@ -86,11 +98,48 @@ export default function LogScreen() {
   // The typing dots belong to the day whose message is being analysed.
   const thinkingHere = thinkingFor !== null && visible.some((m) => m.id === thinkingFor);
 
+  const canSend = !!text.trim() || !!photo;
+
   const submit = (value = text) => {
-    if (!value.trim()) return;
+    if (!value.trim() && !photo) return;
     setText('');
-    void send(value);
+    setPhoto(null);
+    void send(value, photo);
     listRef.current?.scrollToOffset({ offset: 0, animated: true });
+  };
+
+  const takeOrPick = async (source: PhotoSource) => {
+    setPicking(true);
+    try {
+      const uri = await pickMealPhoto(source);
+      if (uri) {
+        deletePhoto(photo); // replacing an unsent photo
+        setPhoto(uri);
+      }
+    } catch (err) {
+      Alert.alert(
+        'Could not add the photo',
+        err instanceof PhotoPermissionError || err instanceof Error ? err.message : String(err),
+      );
+    } finally {
+      setPicking(false);
+    }
+  };
+
+  const addPhoto = () =>
+    Alert.alert(
+      'Add a photo of your meal',
+      'The AI estimates what it sees. Add a note if you like.',
+      [
+        { text: 'Take photo', onPress: () => void takeOrPick('camera') },
+        { text: 'Choose from gallery', onPress: () => void takeOrPick('library') },
+        { text: 'Cancel', style: 'cancel' },
+      ],
+    );
+
+  const removePhoto = () => {
+    deletePhoto(photo);
+    setPhoto(null);
   };
 
   return (
@@ -110,6 +159,19 @@ export default function LogScreen() {
             />
             {isToday ? (
               <View style={styles.examples}>
+                <Pressable
+                  onPress={addPhoto}
+                  accessibilityRole="button"
+                  style={[
+                    styles.chip,
+                    styles.photoChip,
+                    { borderColor: colors.accent, backgroundColor: colors.surface },
+                  ]}>
+                  <Ionicons name="camera-outline" size={16} color={colors.accent} />
+                  <AppText variant="caption" tone="accent">
+                    Snap a photo of your plate
+                  </AppText>
+                </Pressable>
                 {EXAMPLES.map((e) => (
                   <Pressable
                     key={e}
@@ -140,16 +202,51 @@ export default function LogScreen() {
           />
         )}
 
+        {photo ? (
+          <View
+            style={[
+              styles.preview,
+              { borderTopColor: colors.border, backgroundColor: colors.surface },
+            ]}>
+            <Image source={{ uri: photo }} style={styles.previewImg} contentFit="cover" />
+            <AppText variant="caption" tone="secondary" style={styles.flex}>
+              Add a note (e.g. “half plate, no raita”) or just send.
+            </AppText>
+            <Pressable
+              onPress={removePhoto}
+              accessibilityRole="button"
+              accessibilityLabel="Remove photo"
+              hitSlop={12}>
+              <Ionicons name="close-circle" size={24} color={colors.textSecondary} />
+            </Pressable>
+          </View>
+        ) : null}
         <View
           style={[
             styles.composer,
             { borderTopColor: colors.border, backgroundColor: colors.surface },
           ]}>
+          <Pressable
+            onPress={addPhoto}
+            disabled={picking}
+            accessibilityRole="button"
+            accessibilityLabel="Add a photo of your meal"
+            style={styles.camera}>
+            {picking ? (
+              <ActivityIndicator color={colors.accent} />
+            ) : (
+              <Ionicons name="camera-outline" size={26} color={colors.accent} />
+            )}
+          </Pressable>
           <TextInput
             value={text}
             onChangeText={setText}
             placeholder={
-              isToday ? 'What did you eat or do?' : `Add to ${relativeDayLabel(day, currentDay)}…`
+              photo
+                ? 'Optional note about the photo'
+                : isToday
+                  ? 'What did you eat or do?'
+                  : `Add to ${relativeDayLabel(day, currentDay)}…`
             }
             placeholderTextColor={colors.textSecondary}
             multiline
@@ -160,17 +257,14 @@ export default function LogScreen() {
           />
           <Pressable
             onPress={() => submit()}
-            disabled={!text.trim()}
+            disabled={!canSend}
             accessibilityRole="button"
             accessibilityLabel="Send"
-            style={[
-              styles.send,
-              { backgroundColor: text.trim() ? colors.accent : colors.surfaceAlt },
-            ]}>
+            style={[styles.send, { backgroundColor: canSend ? colors.accent : colors.surfaceAlt }]}>
             <Ionicons
               name="arrow-up"
               size={22}
-              color={text.trim() ? colors.onAccent : colors.textSecondary}
+              color={canSend ? colors.onAccent : colors.textSecondary}
             />
           </Pressable>
         </View>
@@ -227,6 +321,17 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     fontSize: fontSize.md,
   },
+  camera: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  preview: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  previewImg: { width: 56, height: 56, borderRadius: radius.md },
+  photoChip: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  flex: { flex: 1 },
   send: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   bold: { fontWeight: '600' },
 });

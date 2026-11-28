@@ -167,7 +167,8 @@ export class GeminiClient implements NutritionAI {
       generation_config: { thinking_level: GEMINI.thinkingLevel, max_output_tokens: 4096 },
     };
 
-    const first = await this.createInteraction({ ...base, input });
+    const timeoutMs = req.imageBase64 ? GEMINI.photoTimeoutMs : GEMINI.requestTimeoutMs;
+    const first = await this.createInteraction({ ...base, input }, { timeoutMs });
     const firstText = extractOutputText(first);
     const parsed = parseAnalysis(firstText);
     if (parsed.ok) {
@@ -179,17 +180,20 @@ export class GeminiClient implements NutritionAI {
       };
     }
 
-    const retry = await this.createInteraction({
-      ...base,
-      input: [
-        ...input,
-        { type: 'model_output', content: [{ type: 'text', text: firstText || '(empty)' }] },
-        {
-          type: 'user_input',
-          content: [{ type: 'text', text: buildFixJsonMessage(parsed.error) }],
-        },
-      ],
-    });
+    const retry = await this.createInteraction(
+      {
+        ...base,
+        input: [
+          ...input,
+          { type: 'model_output', content: [{ type: 'text', text: firstText || '(empty)' }] },
+          {
+            type: 'user_input',
+            content: [{ type: 'text', text: buildFixJsonMessage(parsed.error) }],
+          },
+        ],
+      },
+      { timeoutMs },
+    );
     const second = parseAnalysis(extractOutputText(retry));
     if (second.ok) {
       return {
@@ -235,7 +239,7 @@ export function buildInputSteps(req: AnalyseRequest): InputStep[] {
       text: `${buildContextBlock(req.context)}
 
 [User message]
-${req.message || '(photo only)'}`,
+${req.message || (req.imageBase64 ? '(photo only — estimate what is on the plate)' : '')}`,
     },
   ];
   if (req.imageBase64) {

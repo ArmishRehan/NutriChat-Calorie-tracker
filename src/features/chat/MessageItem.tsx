@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -88,7 +89,15 @@ function MessageItemInner({ m }: { m: ChatMessage }) {
     return (
       <View style={styles.userWrap}>
         <View style={[styles.bubble, styles.userBubble, { backgroundColor: colors.accentSoft }]}>
-          <AppText>{m.text}</AppText>
+          {m.photoUri ? (
+            <Image
+              source={{ uri: m.photoUri }}
+              style={styles.photo}
+              contentFit="cover"
+              accessibilityLabel="Photo of the meal"
+            />
+          ) : null}
+          {m.text ? <AppText>{m.text}</AppText> : null}
         </View>
         <UserStatus m={m} />
       </View>
@@ -140,7 +149,8 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     maxWidth: '85%',
   },
-  userBubble: { borderBottomRightRadius: radius.sm },
+  userBubble: { borderBottomRightRadius: radius.sm, gap: spacing.sm },
+  photo: { width: 220, height: 165, borderRadius: radius.md },
   assistantBubble: {
     alignSelf: 'flex-start',
     borderWidth: StyleSheet.hairlineWidth,

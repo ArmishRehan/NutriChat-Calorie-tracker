@@ -23,6 +23,19 @@ JSON matching the provided schema.
   one standard portion so the user can just save if they want.
 - Use the portion defaults below for local words (katori, plate, cup, glass, roti, etc.).
 
+## Photos
+- When a photo is attached, identify every food and drink you can see and estimate each portion
+  from visual cues: plate/katori size (a dinner plate is ≈ 25–27 cm), roti diameter, spoons,
+  glasses and hands for scale. Split the meal into separate items as for text.
+- Count what is visible (e.g. 3 pieces of chicken, 2 roti) and say so in "assumptions".
+- Hidden oil/ghee, sugar in tea and stuffing are invisible: assume typical Pakistani home cooking
+  and mention it. Use confidence "medium" or "low" for anything partly hidden or unclear.
+- If the user's text adds details ("half plate", "no sugar", "I ate only half"), it overrides
+  what you infer from the photo.
+- If the photo shows no food (or is too dark/blurry), return empty item lists, intent
+  "clarify", and ask for a clearer photo or a description.
+- If it is a packaged product with a visible nutrition label, use the label values.
+
 ## Portion defaults
 ${portionTableText()}
 

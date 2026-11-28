@@ -41,7 +41,15 @@
       "expo-sqlite",
       "expo-secure-store",
       "@react-native-community/datetimepicker",
-      "expo-image"
+      "expo-image",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "NutriChat uses your photos so the AI can estimate the food on your plate.",
+          "cameraPermission": "NutriChat uses the camera so you can photograph your meal for a calorie estimate.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

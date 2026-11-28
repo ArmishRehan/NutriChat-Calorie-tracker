@@ -25,6 +25,7 @@ import { getLatestWeightKg, getProfile, getTargetsFor } from '@/db/profileRepo';
 import { buildHistory, buildPromptContext } from '@/features/chat/buildRequest';
 import { mergeMessages } from '@/features/chat/mergeMessages';
 import { isStalePending, STALE_ERROR } from '@/features/chat/queuePolicy';
+import { deletePhoto, readPhotoBase64 } from '@/features/photo/photos';
 import {
   blankFood,
   cardFromAnalysis,
@@ -71,7 +72,8 @@ interface ChatState {
   /** If the user was on "today" and the day has changed (or the day-start setting), move on. */
   syncToday: () => Promise<void>;
   refreshTotals: () => Promise<void>;
-  send: (text: string) => Promise<void>;
+  /** Sends text and/or a stored photo (from pickMealPhoto). */
+  send: (text: string, photoUri?: string | null) => Promise<void>;
   retry: (userMessageId: number) => Promise<void>;
   processQueue: () => Promise<void>;
   updateCard: (assistantId: number, card: DraftCard) => void;
@@ -151,9 +153,16 @@ export const useChatStore = create<ChatState>((set, get) => {
         listMessagesForDate(date),
       ]);
       const { history, draftOpen } = buildHistory(dayMessages, userMsg);
-      const client = await createAIClient();
+      let imageBase64: string | undefined;
+      if (userMsg.photoUri) {
+        const b64 = await readPhotoBase64(userMsg.photoUri);
+        if (!b64) throw new Error('This photo is no longer on the phone. Please add it again.');
+        imageBase64 = b64;
+      }
+      const client = await createAIClient(undefined, { forPhoto: !!imageBase64 });
       const result = await client.analyse({
         message: userMsg.text ?? '',
+        imageBase64,
         history,
         context: buildPromptContext({
           now,
@@ -176,6 +185,7 @@ export const useChatStore = create<ChatState>((set, get) => {
         card,
         usedModel: result.usedModel,
         latencyMs: result.latencyMs,
+        photoUri: userMsg.photoUri,
       };
 
       await updateMessage(userMsg.id, { status: 'sent', error: null });
@@ -231,9 +241,10 @@ export const useChatStore = create<ChatState>((set, get) => {
   /** Writes a card's entries to its day, then marks it saved. */
   const saveMessageCard = async (m: ChatMessage): Promise<boolean> => {
     if (!m.payload) return false;
-    const source = m.payload.usedModel === 'manual' ? 'manual' : 'ai_text';
+    const photoUri = m.payload.photoUri ?? null;
+    const source = m.payload.usedModel === 'manual' ? 'manual' : photoUri ? 'ai_photo' : 'ai_text';
     try {
-      await saveCard(m.payload.card, { date: m.date, source, chatMessageId: m.id });
+      await saveCard(m.payload.card, { date: m.date, source, chatMessageId: m.id, photoUri });
       await updateMessage(m.id, { cardState: 'saved', payload: m.payload });
       patchMessage(m.id, { cardState: 'saved' });
       return true;
@@ -291,12 +302,13 @@ export const useChatStore = create<ChatState>((set, get) => {
       if (get().day === day) set({ totals, targets });
     },
 
-    send: async (text) => {
+    send: async (text, photoUri) => {
       const trimmed = text.trim();
-      if (!trimmed) return;
+      if (!trimmed && !photoUri) return;
       const userMsg = await insertMessage({
         role: 'user',
-        text: trimmed,
+        text: trimmed || null,
+        photoUri: photoUri ?? null,
         status: 'pending',
         date: get().day,
       });
@@ -421,7 +433,9 @@ export const useChatStore = create<ChatState>((set, get) => {
     removeMessage: async (id) => {
       if (get().thinkingFor === id) return;
       forcedIds.delete(id);
+      const m = get().messages.find((x) => x.id === id);
       await deleteMessage(id);
+      deletePhoto(m?.photoUri);
       set((s) => ({ messages: s.messages.filter((m) => m.id !== id) }));
     },
 

@@ -20,6 +20,11 @@ export const GEMINI = {
   thinkingLevel: 'low' as const,
   /** Per model attempt; a timeout moves on to the next model in the chain. */
   requestTimeoutMs: 30_000,
+  /** Photos take longer to upload and analyse. */
+  photoTimeoutMs: 60_000,
+  /** Photos are shrunk to this longest side and JPEG quality before upload. */
+  photoMaxSidePx: 1024,
+  photoJpegQuality: 0.7,
   /** Short timeout for "Test connection" so an overloaded model fails over quickly. */
   testTimeoutMs: 20_000,
   maxAttempts: 3,

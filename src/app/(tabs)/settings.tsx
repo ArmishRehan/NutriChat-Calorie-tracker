@@ -110,7 +110,7 @@ function ModelSettings() {
         autoCapitalize="none"
         autoCorrect={false}
         placeholder="Same as above"
-        hint="e.g. a Pro model for better photo estimates (may not be on the free tier)."
+        hint="Photos try this model first, then the normal ones above. Empty = same as text. A Pro model may estimate photos better but may not be on the free tier."
       />
     </>
   );
