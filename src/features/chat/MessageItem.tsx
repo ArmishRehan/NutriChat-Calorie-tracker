@@ -1,14 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { memo, useState } from 'react';
+import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import type { ChatMessage } from '@/db/chatRepo';
 import { useChatStore } from '@/features/chat/chatStore';
 import { toFavouriteItem } from '@/db/favouritesRepo';
-import { SaveFavouriteModal } from '@/features/favourites/SaveFavouriteModal';
+import { openFavouriteEditor } from '@/features/favourites/favouritesStore';
 import { LogCard } from '@/features/log/LogCard';
 import { radius, spacing } from '@/theme/colors';
 import { useAppTheme } from '@/theme/useAppTheme';
@@ -86,7 +86,6 @@ function MessageItemInner({ m }: { m: ChatMessage }) {
   const discardCard = useChatStore((s) => s.discardCard);
   const unsaveCard = useChatStore((s) => s.unsaveCard);
   const deleteSavedCard = useChatStore((s) => s.deleteSavedCard);
-  const [favouriting, setFavouriting] = useState(false);
 
   if (m.role === 'user') {
     return (
@@ -128,14 +127,18 @@ function MessageItemInner({ m }: { m: ChatMessage }) {
           onDiscard={() => void discardCard(m.id)}
           onEditSaved={() => void unsaveCard(m.id)}
           onDeleteSaved={() => void deleteSavedCard(m.id)}
-          onFavourite={() => setFavouriting(true)}
-        />
-      ) : null}
-      {favouriting && m.payload ? (
-        <SaveFavouriteModal
-          items={m.payload.card.foods.map(toFavouriteItem)}
-          mealType={m.payload.card.mealType}
-          onClose={() => setFavouriting(false)}
+          onFavourite={() => {
+            const c = m.payload?.card;
+            if (!c) return;
+            openFavouriteEditor(
+              {
+                name: c.foods.length === 1 ? (c.foods[0]?.name ?? '') : '',
+                mealType: c.mealType,
+                items: c.foods.map(toFavouriteItem),
+              },
+              router.push,
+            );
+          }}
         />
       ) : null}
       {m.payload &&

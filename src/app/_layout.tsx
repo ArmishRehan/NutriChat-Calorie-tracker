@@ -82,6 +82,7 @@ export default function RootLayout() {
           <Stack.Protected guard={onboardingComplete}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="edit-profile" />
+            <Stack.Screen name="favourite-edit" />
           </Stack.Protected>
           <Stack.Protected guard={!onboardingComplete}>
             <Stack.Screen name="onboarding" />

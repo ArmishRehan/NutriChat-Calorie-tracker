@@ -108,7 +108,8 @@ function QuickChips() {
         key: `r-${norm(r.name)}`,
         label: r.name,
         star: false,
-        onPress: () => void logQuick({ name: r.name, mealType: null, items: [r] }, { save: false }),
+        onPress: () =>
+          void logQuick({ name: r.name, mealType: r.mealType, items: [r] }, { save: false }),
       })),
   ].slice(0, MAX_CHIPS * 2);
   if (chips.length === 0) return null;

@@ -25,7 +25,7 @@ import { toFavouriteItem } from '@/db/favouritesRepo';
 import { useChatStore } from '@/features/chat/chatStore';
 import { DaySwitcher } from '@/features/day/DaySwitcher';
 import { useDaySync } from '@/features/day/useDaySync';
-import { SaveFavouriteModal } from '@/features/favourites/SaveFavouriteModal';
+import { openFavouriteEditor } from '@/features/favourites/favouritesStore';
 import { ExerciseEditor } from '@/features/log/ExerciseEditor';
 import { FoodEditor } from '@/features/log/FoodEditor';
 import { CalorieRing } from '@/features/today/CalorieRing';
@@ -65,7 +65,6 @@ export default function TodayScreen() {
   const [entries, setEntries] = useState<DayEntries>(EMPTY);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [removed, setRemoved] = useState<Removed | null>(null);
-  const [favMeal, setFavMeal] = useState<MealType | null>(null);
 
   // Reload whenever the day changes or anything is logged/edited (totals change then too).
   useEffect(() => {
@@ -192,7 +191,16 @@ export default function TodayScreen() {
                 </Pressable>
                 {g.items.length > 0 ? (
                   <Pressable
-                    onPress={() => setFavMeal(meal)}
+                    onPress={() =>
+                      openFavouriteEditor(
+                        {
+                          name: `My usual ${MEAL_LABEL[meal].toLowerCase()}`,
+                          mealType: meal,
+                          items: g.items.map((f) => toFavouriteItem(foodEntryToDraft(f))),
+                        },
+                        router.push,
+                      )
+                    }
                     accessibilityRole="button"
                     accessibilityLabel={`Save ${MEAL_LABEL[meal]} as a favourite`}
                     style={styles.addRow}>
@@ -336,14 +344,6 @@ export default function TodayScreen() {
               `${editing.entry.name} deleted`,
             )
           }
-        />
-      ) : null}
-
-      {favMeal ? (
-        <SaveFavouriteModal
-          items={meals.byMeal[favMeal].items.map((f) => toFavouriteItem(foodEntryToDraft(f)))}
-          mealType={favMeal}
-          onClose={() => setFavMeal(null)}
         />
       ) : null}
 

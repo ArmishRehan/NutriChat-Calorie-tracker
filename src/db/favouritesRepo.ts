@@ -97,11 +97,13 @@ export async function listFavourites(): Promise<Favourite[]> {
   });
 }
 
-export async function createFavourite(fav: {
+export interface FavouriteInput {
   name: string;
   mealType: MealType | null;
   items: FavouriteItem[];
-}): Promise<number> {
+}
+
+export async function createFavourite(fav: FavouriteInput): Promise<number> {
   if (fav.items.length === 0) throw new Error('A favourite needs at least one item.');
   const db = await getDb();
   let id = 0;
@@ -114,28 +116,53 @@ export async function createFavourite(fav: {
       nowIso(),
     );
     id = res.lastInsertRowId;
-    for (const [i, it] of fav.items.entries()) {
-      await db.runAsync(
-        `INSERT INTO favourite_items (favourite_id, position, name, quantity, unit, grams, kcal,
-           protein_g, carbs_g, fat_g, fiber_g, sugar_g, sodium_mg)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        id,
-        i,
-        it.name,
-        it.quantity,
-        it.unit,
-        it.grams,
-        it.kcal,
-        it.proteinG,
-        it.carbsG,
-        it.fatG,
-        it.fiberG,
-        it.sugarG,
-        it.sodiumMg,
-      );
-    }
+    await insertItems(db, id, fav.items);
   });
   return id;
+}
+
+/** Replaces a favourite's name, meal and items (keeps its usage count). */
+export async function updateFavourite(id: number, fav: FavouriteInput): Promise<void> {
+  if (fav.items.length === 0) throw new Error('A favourite needs at least one item.');
+  const db = await getDb();
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      'UPDATE favourites SET name = ?, kind = ?, meal_type = ? WHERE id = ?',
+      fav.name.trim() || fav.items[0]!.name,
+      fav.items.length === 1 ? 'item' : 'meal',
+      fav.mealType,
+      id,
+    );
+    await db.runAsync('DELETE FROM favourite_items WHERE favourite_id = ?', id);
+    await insertItems(db, id, fav.items);
+  });
+}
+
+async function insertItems(
+  db: Awaited<ReturnType<typeof getDb>>,
+  id: number,
+  items: FavouriteItem[],
+): Promise<void> {
+  for (const [i, it] of items.entries()) {
+    await db.runAsync(
+      `INSERT INTO favourite_items (favourite_id, position, name, quantity, unit, grams, kcal,
+           protein_g, carbs_g, fat_g, fiber_g, sugar_g, sodium_mg)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id,
+      i,
+      it.name,
+      it.quantity,
+      it.unit,
+      it.grams,
+      it.kcal,
+      it.proteinG,
+      it.carbsG,
+      it.fatG,
+      it.fiberG,
+      it.sugarG,
+      it.sodiumMg,
+    );
+  }
 }
 
 export async function renameFavourite(id: number, name: string): Promise<void> {
@@ -162,6 +189,8 @@ export async function markFavouriteUsed(id: number): Promise<void> {
 }
 
 export interface RecentFood extends FavouriteItem {
+  /** The meal it was last logged in. */
+  mealType: MealType;
   /** How many times it was logged in the window. */
   timesLogged: number;
   lastLoggedOn: string;
@@ -188,6 +217,7 @@ export async function listRecentFoods(sinceDate: string, limit = 12): Promise<Re
   );
   return rows.map((r) => ({
     ...itemFromRow(r),
+    mealType: r.meal_type as MealType,
     timesLogged: Number(r.times_logged),
     lastLoggedOn: String(r.date),
   }));

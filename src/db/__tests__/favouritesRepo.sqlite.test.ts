@@ -15,6 +15,7 @@ import {
   listRecentFoods,
   markFavouriteUsed,
   renameFavourite,
+  updateFavourite,
   type FavouriteItem,
 } from '@/db/favouritesRepo';
 import { saveCard } from '@/db/logRepo';
@@ -89,6 +90,25 @@ describe('favourites', () => {
     expect(orphans).toHaveLength(0);
   });
 
+  it('edits a favourite built from scratch: name, meal and items replaced, usage kept', async () => {
+    const id = await createFavourite({
+      name: 'Office lunch',
+      mealType: null,
+      items: [item('Chicken biryani', 650)],
+    });
+    await markFavouriteUsed(id);
+    await updateFavourite(id, {
+      name: 'Office lunch (half)',
+      mealType: 'lunch',
+      items: [item('Chicken biryani', 325, 0.5, 'plate'), item('Raita', 60, 1, 'katori')],
+    });
+    const f = (await listFavourites()).find((x) => x.id === id)!;
+    expect(f).toMatchObject({ name: 'Office lunch (half)', mealType: 'lunch', kind: 'meal' });
+    expect(f.items.map((i) => i.name)).toEqual(['Chicken biryani', 'Raita']);
+    expect(f.kcal).toBe(385);
+    expect(f.useCount).toBe(1);
+  });
+
   it('refuses an empty favourite', async () => {
     await expect(createFavourite({ name: 'x', mealType: null, items: [] })).rejects.toThrow();
   });
@@ -109,7 +129,12 @@ describe('recent foods', () => {
 
     const recents = await listRecentFoods('2026-10-29');
     expect(recents.map((r) => r.name)).toEqual(['ROTI', 'Daal']);
-    expect(recents[0]).toMatchObject({ kcal: 130, timesLogged: 3, lastLoggedOn: '2026-11-27' });
+    expect(recents[0]).toMatchObject({
+      mealType: 'breakfast',
+      kcal: 130,
+      timesLogged: 3,
+      lastLoggedOn: '2026-11-27',
+    });
   });
 });
 
