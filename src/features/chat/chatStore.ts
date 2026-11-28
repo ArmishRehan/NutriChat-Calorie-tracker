@@ -25,6 +25,7 @@ import { getLatestWeightKg, getProfile, getTargetsFor } from '@/db/profileRepo';
 import { buildHistory, buildPromptContext } from '@/features/chat/buildRequest';
 import { mergeMessages } from '@/features/chat/mergeMessages';
 import { isStalePending, STALE_ERROR } from '@/features/chat/queuePolicy';
+import { combineReply } from '@/features/chat/replyText';
 import { deletePhoto, readPhotoBase64 } from '@/features/photo/photos';
 import {
   blankFood,
@@ -209,9 +210,7 @@ export const useChatStore = create<ChatState>((set, get) => {
       patchMessage(userMsg.id, { status: 'sent', error: null });
       const reply = await insertMessage({
         role: 'assistant',
-        text: ai.clarifying_question
-          ? `${ai.reply_text}\n\n${ai.clarifying_question}`
-          : ai.reply_text,
+        text: combineReply(ai.reply_text, ai.clarifying_question),
         payload,
         cardState: hasCard ? 'draft' : null,
         date,

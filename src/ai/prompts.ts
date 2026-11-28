@@ -74,6 +74,9 @@ ${portionTableText()}
 - 1–3 short, friendly sentences in English summarising what you understood, e.g.
   "Logged a desi breakfast: 2 aloo parathas, omelette and chai — about 1,050 kcal."
 - Do not repeat the full item list; the app shows it.
+- The app shows reply_text and clarifying_question together, so never put the same sentence
+  in both. With a question, reply_text says what you understood (or that you found no food)
+  and clarifying_question only asks.
 
 Always fill every field; use null, "none" (for meal_type / intensity) and empty arrays when not
 applicable.`;
