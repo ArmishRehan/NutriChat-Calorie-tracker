@@ -2,10 +2,13 @@ import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import type { MealType } from '@/ai/schema';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
+import { SegmentedControl } from '@/components/SegmentedControl';
 import { TextField } from '@/components/TextField';
 import { editFood, type DraftFood } from '@/features/log/draft';
+import { MEAL_LABEL, MEAL_ORDER } from '@/features/today/entryDraft';
 import { radius, spacing } from '@/theme/colors';
 import { useAppTheme } from '@/theme/useAppTheme';
 import { parseDecimal } from '@/utils/units';
@@ -35,20 +38,25 @@ function toStrings(f: DraftFood): Strings {
 interface FoodEditorProps {
   item: DraftFood;
   isNew?: boolean;
-  onSave: (item: DraftFood) => void;
+  onSave: (item: DraftFood, meal?: MealType) => void;
   onCancel: () => void;
+  /** Shows a meal picker (Today tab: move an item to another meal). */
+  meal?: MealType;
+  /** Shows a Delete button. */
+  onDelete?: () => void;
 }
 
 /**
  * Edit one food line. With "Scale nutrition" on, changing quantity or grams rescales every
  * nutrient proportionally from the values the editor opened with (no compounding rounding).
  */
-export function FoodEditor({ item, isNew, onSave, onCancel }: FoodEditorProps) {
+export function FoodEditor({ item, isNew, onSave, onCancel, meal, onDelete }: FoodEditorProps) {
   const { colors } = useAppTheme();
   const [base] = useState(item);
   const [v, setV] = useState<Strings>(() => toStrings(item));
   const [scale, setScale] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [mealType, setMealType] = useState(meal);
 
   const setAmount = (field: 'quantity' | 'grams', text: string) => {
     const n = parseDecimal(text);
@@ -70,22 +78,25 @@ export function FoodEditor({ item, isNew, onSave, onCancel }: FoodEditorProps) {
         return setError('Quantity, calories and macros must be numbers ≥ 0.');
     }
     const opt = (s: string) => (s.trim() === '' ? null : num(s));
-    onSave({
-      ...base,
-      name: v.name.trim(),
-      unit: v.unit.trim() || 'serving',
-      quantity: num(v.quantity) ?? 1,
-      grams: opt(v.grams),
-      kcal: Math.round(num(v.kcal) ?? 0),
-      proteinG: num(v.proteinG) ?? 0,
-      carbsG: num(v.carbsG) ?? 0,
-      fatG: num(v.fatG) ?? 0,
-      fiberG: opt(v.fiberG),
-      sugarG: opt(v.sugarG),
-      sodiumMg: opt(v.sodiumMg),
-      // A manual edit makes the AI's confidence/assumptions moot only if values changed a lot;
-      // keep them so the user still sees what the AI assumed.
-    });
+    onSave(
+      {
+        ...base,
+        name: v.name.trim(),
+        unit: v.unit.trim() || 'serving',
+        quantity: num(v.quantity) ?? 1,
+        grams: opt(v.grams),
+        kcal: Math.round(num(v.kcal) ?? 0),
+        proteinG: num(v.proteinG) ?? 0,
+        carbsG: num(v.carbsG) ?? 0,
+        fatG: num(v.fatG) ?? 0,
+        fiberG: opt(v.fiberG),
+        sugarG: opt(v.sugarG),
+        sodiumMg: opt(v.sodiumMg),
+        // A manual edit makes the AI's confidence/assumptions moot only if values changed a lot;
+        // keep them so the user still sees what the AI assumed.
+      },
+      mealType,
+    );
   };
 
   const field = (key: NumField, label: string, suffix: string, flex = true) => (
@@ -118,6 +129,14 @@ export function FoodEditor({ item, isNew, onSave, onCancel }: FoodEditorProps) {
                 <AppText tone="accent">Cancel</AppText>
               </Pressable>
             </View>
+            {mealType ? (
+              <SegmentedControl
+                accessibilityLabel="Meal"
+                options={MEAL_ORDER.map((m) => ({ value: m, label: MEAL_LABEL[m] }))}
+                value={mealType}
+                onChange={setMealType}
+              />
+            ) : null}
             <TextField
               label="Name"
               value={v.name}
@@ -162,6 +181,7 @@ export function FoodEditor({ item, isNew, onSave, onCancel }: FoodEditorProps) {
             ) : null}
             {error ? <AppText tone="danger">{error}</AppText> : null}
             <Button label={isNew ? 'Add' : 'Done'} onPress={save} />
+            {onDelete ? <Button label="Delete item" variant="danger" onPress={onDelete} /> : null}
           </ScrollView>
         </SafeAreaView>
       </View>

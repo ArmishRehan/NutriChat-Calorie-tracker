@@ -9,7 +9,18 @@ jest.mock('@/db/client', () => ({ getDb: async () => mockDb }));
 /* eslint-disable import/first */
 import { runMigrations } from '@/db/migrate';
 import { migrations } from '@/db/migrations';
-import { deleteEntriesForMessage, getDailyTotals, saveCard } from '@/db/logRepo';
+import {
+  addWaterEntry,
+  cardPartsForMessage,
+  deleteEntriesForMessage,
+  deleteEntry,
+  getDailyTotals,
+  listDayEntries,
+  restoreEntry,
+  saveCard,
+  updateFoodEntry,
+} from '@/db/logRepo';
+import { groupByMeal } from '@/features/today/entryDraft';
 import { cardFromAnalysis } from '@/features/log/draft';
 import type { AnalysisResponse } from '@/ai/schema';
 /* eslint-enable import/first */
@@ -57,5 +68,33 @@ describe('saving a card on real SQLite', () => {
     await deleteEntriesForMessage(7);
     expect((await getDailyTotals(date)).kcalIn).toBe(0);
     expect((await getDailyTotals(date)).waterMl).toBe(0);
+  });
+});
+
+describe('Today tab: edit, delete and undo single entries', () => {
+  const date = '2026-11-29';
+
+  it('lists, edits (moving meal), deletes and restores an entry exactly', async () => {
+    await saveCard(cardFromAnalysis(ai), { date, source: 'ai_text', chatMessageId: 9 });
+    await addWaterEntry(date, 250);
+    let day = await listDayEntries(date);
+    expect(day.foods).toHaveLength(1);
+    expect(day.water.map((w) => w.ml)).toEqual([500, 250]);
+    expect(day.weight?.weightKg).toBe(80);
+
+    const coffee = day.foods[0]!;
+    await updateFoodEntry(coffee.id, { ...coffee, mealType: 'snack', kcal: 150 });
+    day = await listDayEntries(date);
+    expect(groupByMeal(day.foods).byMeal.snack.kcal).toBe(150);
+    expect((await getDailyTotals(date)).kcalIn).toBe(150);
+
+    const row = await deleteEntry('food_entries', coffee.id);
+    expect((await getDailyTotals(date)).kcalIn).toBe(0);
+    expect((await cardPartsForMessage(9)).foods).toHaveLength(0);
+
+    await restoreEntry('food_entries', row!);
+    const back = (await listDayEntries(date)).foods[0]!;
+    expect(back).toEqual({ ...coffee, mealType: 'snack', kcal: 150 });
+    expect((await cardPartsForMessage(9)).foods).toHaveLength(1);
   });
 });

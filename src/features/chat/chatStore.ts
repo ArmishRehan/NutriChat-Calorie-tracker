@@ -6,6 +6,7 @@ import { createAIClient } from '@/ai';
 import { AIError, userMessage } from '@/ai/errors';
 import {
   deleteMessage,
+  getMessage,
   insertMessage,
   listMessagesForDate,
   listPendingMessages,
@@ -13,7 +14,13 @@ import {
   type AssistantPayload,
   type ChatMessage,
 } from '@/db/chatRepo';
-import { deleteEntriesForMessage, getDailyTotals, saveCard, type DailyTotals } from '@/db/logRepo';
+import {
+  cardPartsForMessage,
+  deleteEntriesForMessage,
+  getDailyTotals,
+  saveCard,
+  type DailyTotals,
+} from '@/db/logRepo';
 import { getLatestWeightKg, getProfile, getTargetsFor } from '@/db/profileRepo';
 import { buildHistory, buildPromptContext } from '@/features/chat/buildRequest';
 import { mergeMessages } from '@/features/chat/mergeMessages';
@@ -27,6 +34,7 @@ import {
   type DraftCard,
 } from '@/features/log/draft';
 import type { NutritionTargets } from '@/features/profile/types';
+import { cardFromEntries } from '@/features/today/entryDraft';
 import { appToday } from '@/stores/appDay';
 import { useSettingsStore } from '@/stores/settingsStore';
 import type { DateKey } from '@/utils/date';
@@ -79,6 +87,11 @@ interface ChatState {
   lastRemoved: { id: number; wasSaved: boolean } | null;
   undoRemove: () => Promise<void>;
   clearLastRemoved: () => void;
+  /**
+   * After the Today tab edits/deletes/restores an entry: make the chat card show exactly what
+   * is still logged (or hide it when nothing is left), then refresh the totals.
+   */
+  syncCardWithEntries: (chatMessageId: number | null) => Promise<void>;
   /** Adds an empty editable card for manual entry (e.g. after a malformed AI reply). */
   addManualCard: (afterUserMessageId?: number) => Promise<void>;
 }
@@ -372,6 +385,22 @@ export const useChatStore = create<ChatState>((set, get) => {
     },
 
     clearLastRemoved: () => set({ lastRemoved: null }),
+
+    syncCardWithEntries: async (chatMessageId) => {
+      if (chatMessageId !== null) {
+        const m =
+          get().messages.find((x) => x.id === chatMessageId) ?? (await getMessage(chatMessageId));
+        if (m?.payload && m.cardState !== 'draft') {
+          const parts = await cardPartsForMessage(chatMessageId);
+          const card = cardFromEntries(parts, m.payload.card.mealType);
+          const cardState = isCardEmpty(card) ? 'discarded' : 'saved';
+          const payload = { ...m.payload, card: isCardEmpty(card) ? m.payload.card : card };
+          await updateMessage(m.id, { cardState, payload });
+          patchMessage(m.id, { cardState, payload });
+        }
+      }
+      await get().refreshTotals();
+    },
 
     unsaveCard: async (id) => {
       await deleteEntriesForMessage(id);

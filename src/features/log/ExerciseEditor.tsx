@@ -14,10 +14,12 @@ interface ExerciseEditorProps {
   item: DraftExercise;
   onSave: (item: DraftExercise) => void;
   onCancel: () => void;
+  /** Shows a Delete button. */
+  onDelete?: () => void;
 }
 
 /** Edit an exercise line. Changing duration scales kcal burned proportionally. */
-export function ExerciseEditor({ item, onSave, onCancel }: ExerciseEditorProps) {
+export function ExerciseEditor({ item, onSave, onCancel, onDelete }: ExerciseEditorProps) {
   const { colors } = useAppTheme();
   const [name, setName] = useState(item.name);
   const [duration, setDuration] = useState(
@@ -80,6 +82,7 @@ export function ExerciseEditor({ item, onSave, onCancel }: ExerciseEditorProps) 
             </View>
             {error ? <AppText tone="danger">{error}</AppText> : null}
             <Button label="Done" onPress={save} />
+            {onDelete ? <Button label="Delete" variant="danger" onPress={onDelete} /> : null}
           </View>
         </SafeAreaView>
       </View>

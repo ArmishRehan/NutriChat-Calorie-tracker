@@ -3,7 +3,7 @@
 A personal AI calorie & macro tracker. Log meals by chatting or snapping a photo; Gemini estimates
 calories and macros (tuned for Pakistani / South Asian food). All data stays on the phone.
 
-> Status: **Milestone 3 — AI text logging.** Chat → Gemini (structured JSON, zod-validated) → editable card → saved to SQLite. Offline queue, model fallback.
+> Status: **Milestone 4 — Today dashboard.** Calorie ring, macros, meals, water and exercise for any day (shared day switcher with the Log chat). Tap an entry to edit, move meal or delete (with Undo). Per-day chats; "New day starts at" setting.
 
 ## Requirements
 
