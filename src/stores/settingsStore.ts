@@ -18,6 +18,13 @@ export const DAY_START_HOURS = [0, 2, 4, 6] as const;
 export type DayStartHour = (typeof DAY_START_HOURS)[number];
 export const DEFAULT_DAY_START_HOUR: DayStartHour = 4;
 
+/** Size of "1 glass" of water, for the Today button and for the AI. */
+export const DEFAULT_GLASS_ML = 250;
+export const GLASS_ML_MIN = 50;
+export const GLASS_ML_MAX = 1500;
+export const clampGlassMl = (ml: number): number =>
+  Math.round(Math.min(GLASS_ML_MAX, Math.max(GLASS_ML_MIN, ml)));
+
 const DEFAULT_UNITS: Units = { weight: 'kg', height: 'cm', volume: 'ml' };
 
 interface SettingsState {
@@ -35,6 +42,8 @@ interface SettingsState {
   autoSaveHighConfidence: boolean;
   /** A new log day begins at this hour (0 = midnight). */
   dayStartHour: DayStartHour;
+  /** ml in one glass of water. */
+  glassMl: number;
   hydrate: () => Promise<void>;
   setTheme: (theme: ThemePreference) => Promise<void>;
   setOnboardingComplete: (done: boolean) => Promise<void>;
@@ -44,6 +53,7 @@ interface SettingsState {
   setUnits: (patch: Partial<Units>) => Promise<void>;
   setAutoSaveHighConfidence: (on: boolean) => Promise<void>;
   setDayStartHour: (h: DayStartHour) => Promise<void>;
+  setGlassMl: (ml: number) => Promise<void>;
 }
 
 const pick = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
@@ -60,6 +70,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   units: DEFAULT_UNITS,
   autoSaveHighConfidence: false,
   dayStartHour: DEFAULT_DAY_START_HOUR,
+  glassMl: DEFAULT_GLASS_ML,
 
   hydrate: async () => {
     const [all, profile] = await Promise.all([getAllSettings(), getProfile()]);
@@ -84,6 +95,10 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       dayStartHour: (DAY_START_HOURS as readonly number[]).includes(all.dayStartHour as number)
         ? (all.dayStartHour as DayStartHour)
         : DEFAULT_DAY_START_HOUR,
+      glassMl:
+        typeof all.glassMl === 'number' && Number.isFinite(all.glassMl)
+          ? clampGlassMl(all.glassMl)
+          : DEFAULT_GLASS_ML,
       units: {
         weight: pick<WeightUnit>(storedUnits.weight, ['kg', 'lb'], 'kg'),
         height: pick<HeightUnit>(storedUnits.height, ['cm', 'ft'], 'cm'),
@@ -123,6 +138,12 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   setAutoSaveHighConfidence: async (on) => {
     set({ autoSaveHighConfidence: on });
     await setSetting('autoSaveHighConfidence', on);
+  },
+
+  setGlassMl: async (ml) => {
+    const glassMl = clampGlassMl(ml);
+    set({ glassMl });
+    await setSetting('glassMl', glassMl);
   },
 
   setDayStartHour: async (dayStartHour) => {

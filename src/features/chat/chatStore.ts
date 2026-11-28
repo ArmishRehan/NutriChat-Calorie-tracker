@@ -159,6 +159,7 @@ export const useChatStore = create<ChatState>((set, get) => {
           now,
           logDay: date,
           currentDay: appToday(now),
+          glassMl: useSettingsStore.getState().glassMl,
           profile,
           weightKg,
           targets,

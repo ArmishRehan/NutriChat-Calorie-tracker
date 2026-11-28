@@ -42,7 +42,6 @@ import { fmtKcal, fmtQty } from '@/utils/format';
 import { formatVolume, formatWeight } from '@/utils/units';
 
 const EMPTY: DayEntries = { foods: [], exercises: [], water: [], weight: null };
-const GLASS_ML = 250;
 
 type Editing = { kind: 'food'; entry: FoodEntry } | { kind: 'exercise'; entry: ExerciseEntry };
 interface Removed {
@@ -60,6 +59,7 @@ export default function TodayScreen() {
   const targets = useChatStore((s) => s.targets);
   const syncCard = useChatStore((s) => s.syncCardWithEntries);
   const units = useSettingsStore((s) => s.units);
+  const glassMl = useSettingsStore((s) => s.glassMl);
   const [entries, setEntries] = useState<DayEntries>(EMPTY);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [removed, setRemoved] = useState<Removed | null>(null);
@@ -116,7 +116,7 @@ export default function TodayScreen() {
   };
 
   const addGlass = async () => {
-    await addWaterEntry(day, GLASS_ML);
+    await addWaterEntry(day, glassMl);
     await syncCard(null);
   };
 
@@ -205,7 +205,7 @@ export default function TodayScreen() {
               accessibilityRole="button"
               style={[styles.waterBtn, { borderColor: colors.water }]}>
               <Ionicons name="water-outline" size={18} color={colors.water} />
-              <AppText>+ 1 glass ({GLASS_ML} ml)</AppText>
+              <AppText>+ 1 glass ({formatVolume(glassMl, units.volume)})</AppText>
             </Pressable>
             {lastWater ? (
               <Pressable
@@ -224,6 +224,15 @@ export default function TodayScreen() {
               </Pressable>
             ) : null}
           </View>
+          <Pressable
+            onPress={() => router.navigate('/settings')}
+            accessibilityRole="button"
+            accessibilityLabel="Change glass size in Settings"
+            hitSlop={8}>
+            <AppText variant="caption" tone="accent">
+              Change glass size
+            </AppText>
+          </Pressable>
         </Card>
 
         <Card>

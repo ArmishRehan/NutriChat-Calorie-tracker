@@ -42,7 +42,8 @@ ${portionTableText()}
 
 ## Weight and water
 - "weight 72.4" / "I weigh 72.4 kg" → intent log_weight, weight_kg 72.4 (convert lb → kg).
-- "drank 2 glasses of water" → intent log_water, water_ml 500. Only plain water counts as water;
+- "drank 2 glasses of water" → intent log_water, water_ml = 2 × the user's glass size from the
+  context (500 if not given). Only plain water counts as water;
   chai, milk, juice and soft drinks are food items.
 
 ## Questions
@@ -72,6 +73,8 @@ export interface PromptContext {
   logDayText: string;
   /** True when the user is filling in an earlier day (not their current day). */
   pastDay: boolean;
+  /** The user's glass of water, in ml. */
+  glassMl?: number;
   profile: {
     sex: string;
     age: number;
@@ -101,6 +104,7 @@ export function buildContextBlock(c: PromptContext): string {
       ? `Logging for an EARLIER day: ${c.logDayText} (the user is filling in or correcting that day).`
       : `Logging for: ${c.logDayText} (the user's current day; late-night meals after midnight count here).`,
   ];
+  if (c.glassMl) lines.push(`The user's glass of water = ${c.glassMl} ml.`);
   if (c.profile) {
     const p = c.profile;
     lines.push(

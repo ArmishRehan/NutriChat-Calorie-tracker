@@ -82,6 +82,7 @@ export function buildPromptContext(args: {
   logDay: DateKey;
   /** The user's current log day (honours "New day starts at"). */
   currentDay: DateKey;
+  glassMl?: number;
   profile: Profile | null;
   weightKg: number | null;
   targets: NutritionTargets | null;
@@ -97,6 +98,7 @@ export function buildPromptContext(args: {
       year: 'numeric',
     }),
     pastDay: logDay < currentDay,
+    glassMl: args.glassMl,
     nowText: now.toLocaleString('en-GB', {
       weekday: 'short',
       day: 'numeric',

@@ -15,10 +15,16 @@ import { getSchemaVersion } from '@/db/migrate';
 import { getLatestWeightKg, getProfile, getTargetsFor } from '@/db/profileRepo';
 import { ApiKeyPanel } from '@/features/apiKey/ApiKeyPanel';
 import type { NutritionTargets, Profile } from '@/features/profile/types';
-import { DAY_START_HOURS, useSettingsStore, type ThemePreference } from '@/stores/settingsStore';
+import {
+  DAY_START_HOURS,
+  GLASS_ML_MAX,
+  GLASS_ML_MIN,
+  useSettingsStore,
+  type ThemePreference,
+} from '@/stores/settingsStore';
 import { spacing } from '@/theme/colors';
 import { useAppTheme } from '@/theme/useAppTheme';
-import { formatHeight, formatWeight } from '@/utils/units';
+import { formatHeight, formatWeight, parseDecimal } from '@/utils/units';
 
 const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
   { value: 'system', label: 'System' },
@@ -132,6 +138,59 @@ function AutoSaveToggle() {
   );
 }
 
+const GLASS_PRESETS = [150, 200, 250, 300, 500] as const;
+
+/** Size of one glass of water: used by "+ 1 glass" on Today and by the AI ("2 glasses"). */
+function GlassSetting() {
+  const glassMl = useSettingsStore((s) => s.glassMl);
+  const setGlassMl = useSettingsStore((s) => s.setGlassMl);
+  const isPreset = (GLASS_PRESETS as readonly number[]).includes(glassMl);
+  const [custom, setCustom] = useState(isPreset ? '' : String(glassMl));
+  const [error, setError] = useState<string | null>(null);
+
+  const applyCustom = () => {
+    if (!custom.trim()) return;
+    const n = parseDecimal(custom);
+    if (n === null || n < GLASS_ML_MIN || n > GLASS_ML_MAX) {
+      setError(`Enter ${GLASS_ML_MIN}–${GLASS_ML_MAX} ml.`);
+      return;
+    }
+    setError(null);
+    void setGlassMl(n);
+  };
+
+  return (
+    <Card>
+      <AppText variant="heading">Water glass size</AppText>
+      <AppText variant="caption" tone="secondary">
+        Used by “+ 1 glass” on the Today tab and when you tell the chat “2 glasses of water”.
+        Currently {glassMl} ml.
+      </AppText>
+      <SegmentedControl
+        accessibilityLabel="Glass size"
+        options={GLASS_PRESETS.map((ml) => ({ value: ml, label: `${ml}` }))}
+        value={isPreset ? glassMl : null}
+        onChange={(ml) => {
+          setCustom('');
+          setError(null);
+          void setGlassMl(ml);
+        }}
+      />
+      <TextField
+        label="Or your own size"
+        value={custom}
+        onChangeText={setCustom}
+        onEndEditing={applyCustom}
+        onSubmitEditing={applyCustom}
+        keyboardType="number-pad"
+        suffix="ml"
+        placeholder="e.g. 350"
+        error={error ?? undefined}
+      />
+    </Card>
+  );
+}
+
 /** When a new log day begins, so late-night meals count towards the day before. */
 function DayStartSetting() {
   const dayStartHour = useSettingsStore((s) => s.dayStartHour);
@@ -241,6 +300,8 @@ export default function SettingsScreen() {
       </Card>
 
       <DayStartSetting />
+
+      <GlassSetting />
 
       <Card>
         <AppText variant="heading">Units</AppText>

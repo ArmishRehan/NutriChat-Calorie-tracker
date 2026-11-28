@@ -191,6 +191,12 @@ describe('prompt context', () => {
     expect(past).toMatch(/EARLIER day: Wed,? 25 Nov 2026/);
   });
 
+  it("tells the model the user's glass size", () => {
+    expect(buildContextBlock(buildPromptContext({ ...args, glassMl: 330 }))).toMatch(
+      /glass of water = 330 ml/,
+    );
+  });
+
   it('never includes the user name', () => {
     expect(buildContextBlock(ctx)).not.toMatch(/Secret/);
     expect(JSON.stringify(ctx)).not.toMatch(/Secret/);
