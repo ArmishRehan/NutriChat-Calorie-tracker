@@ -1,6 +1,7 @@
 import type { ChatTurn } from '@/ai/NutritionAI';
 import type { PromptContext } from '@/ai/prompts';
 import type { ChatMessage } from '@/db/chatRepo';
+import type { Favourite } from '@/db/favouritesRepo';
 import type { DailyTotals } from '@/db/logRepo';
 import { visibleMessages } from '@/features/chat/chatRows';
 import { cardToAIJson } from '@/features/log/draft';
@@ -9,6 +10,16 @@ import { fromDateKey, type DateKey } from '@/utils/date';
 import type { NutritionTargets, Profile } from '@/features/profile/types';
 
 export const HISTORY_TURNS = 6;
+/** Keeps the prompt short: the most used favourites only. */
+export const MAX_FAVOURITES_IN_PROMPT = 8;
+
+/** "Usual breakfast (breakfast): 2 piece Paratha (520 kcal), 1 cup Chai (110 kcal)" */
+export function favouriteLine(f: Favourite): string {
+  const items = f.items
+    .map((i) => `${i.quantity} ${i.unit} ${i.name} (${Math.round(i.kcal)} kcal)`)
+    .join(', ');
+  return `"${f.name}"${f.mealType ? ` (${f.mealType})` : ''}: ${items}`;
+}
 
 /**
  * The last few completed turns before `current`, oldest first. Assistant turns carry the JSON of
@@ -83,6 +94,7 @@ export function buildPromptContext(args: {
   /** The user's current log day (honours "New day starts at"). */
   currentDay: DateKey;
   glassMl?: number;
+  favourites?: Favourite[];
   profile: Profile | null;
   weightKg: number | null;
   targets: NutritionTargets | null;
@@ -99,6 +111,7 @@ export function buildPromptContext(args: {
     }),
     pastDay: logDay < currentDay,
     glassMl: args.glassMl,
+    favourites: args.favourites?.slice(0, MAX_FAVOURITES_IN_PROMPT).map(favouriteLine),
     nowText: now.toLocaleString('en-GB', {
       weekday: 'short',
       day: 'numeric',

@@ -28,12 +28,16 @@ import { isStalePending, STALE_ERROR } from '@/features/chat/queuePolicy';
 import { deletePhoto, readPhotoBase64 } from '@/features/photo/photos';
 import {
   blankFood,
+  cardTotals,
+  newId,
   cardFromAnalysis,
   defaultMealType,
   isCardEmpty,
   isHighConfidence,
   type DraftCard,
 } from '@/features/log/draft';
+import type { MealType } from '@/ai/schema';
+import { listFavourites, markFavouriteUsed, type FavouriteItem } from '@/db/favouritesRepo';
 import type { NutritionTargets } from '@/features/profile/types';
 import { cardFromEntries } from '@/features/today/entryDraft';
 import { appToday } from '@/stores/appDay';
@@ -96,6 +100,17 @@ interface ChatState {
   syncCardWithEntries: (chatMessageId: number | null) => Promise<void>;
   /** Adds an empty editable card for manual entry (e.g. after a malformed AI reply). */
   addManualCard: (afterUserMessageId?: number) => Promise<void>;
+  /**
+   * Logs a favourite / recent food to the day on screen as a chat card. `save: true` logs it at
+   * once (Favourites tab); otherwise it is an editable draft (chat quick chips).
+   * Returns the card's message id.
+   */
+  logQuick: (
+    q: { name: string; mealType: MealType | null; items: FavouriteItem[]; favouriteId?: number },
+    opts: { save: boolean },
+  ) => Promise<number>;
+  /** Removes a card and its message entirely, with its log entries (undo of logQuick). */
+  removeTurn: (assistantId: number) => Promise<void>;
 }
 
 let queueRunning = false;
@@ -145,12 +160,13 @@ export const useChatStore = create<ChatState>((set, get) => {
     try {
       const now = new Date();
       const date = userMsg.date;
-      const [profile, weightKg, targets, totals, dayMessages] = await Promise.all([
+      const [profile, weightKg, targets, totals, dayMessages, favourites] = await Promise.all([
         getProfile(),
         getLatestWeightKg(date),
         getTargetsFor(date),
         getDailyTotals(date),
         listMessagesForDate(date),
+        listFavourites().catch(() => []),
       ]);
       const { history, draftOpen } = buildHistory(dayMessages, userMsg);
       let imageBase64: string | undefined;
@@ -169,6 +185,7 @@ export const useChatStore = create<ChatState>((set, get) => {
           logDay: date,
           currentDay: appToday(now),
           glassMl: useSettingsStore.getState().glassMl,
+          favourites,
           profile,
           weightKg,
           targets,
@@ -242,7 +259,14 @@ export const useChatStore = create<ChatState>((set, get) => {
   const saveMessageCard = async (m: ChatMessage): Promise<boolean> => {
     if (!m.payload) return false;
     const photoUri = m.payload.photoUri ?? null;
-    const source = m.payload.usedModel === 'manual' ? 'manual' : photoUri ? 'ai_photo' : 'ai_text';
+    const source =
+      m.payload.usedModel === 'manual'
+        ? 'manual'
+        : m.payload.usedModel === 'favourite'
+          ? 'favourite'
+          : photoUri
+            ? 'ai_photo'
+            : 'ai_text';
     try {
       await saveCard(m.payload.card, { date: m.date, source, chatMessageId: m.id, photoUri });
       await updateMessage(m.id, { cardState: 'saved', payload: m.payload });
@@ -437,6 +461,69 @@ export const useChatStore = create<ChatState>((set, get) => {
       await deleteMessage(id);
       deletePhoto(m?.photoUri);
       set((s) => ({ messages: s.messages.filter((m) => m.id !== id) }));
+    },
+
+    logQuick: async (q, { save }) => {
+      const date = get().day;
+      const card: DraftCard = {
+        mealType: q.mealType ?? defaultMealType(),
+        foods: q.items.map((it) => ({
+          ...it,
+          id: newId(),
+          confidence: 'high',
+          assumptions: null,
+        })),
+        exercises: [],
+        weightKg: null,
+        waterMl: null,
+      };
+      const kcal = cardTotals(card).kcal;
+      const replyText = save
+        ? `Logged ${q.name} — ${kcal} kcal.`
+        : `${q.name} — ${kcal} kcal. Adjust if needed, then tap Save.`;
+      const payload: AssistantPayload = {
+        ai: {
+          intent: 'log_food',
+          meal_type: card.mealType,
+          replaces_draft: false,
+          food_items: [],
+          exercise_items: [],
+          weight_kg: null,
+          water_ml: null,
+          clarifying_question: null,
+          reply_text: replyText,
+        },
+        card,
+        usedModel: 'favourite',
+      };
+      const userMsg = await insertMessage({ role: 'user', text: `⭐ ${q.name}`, date });
+      upsertMessage(userMsg);
+      const reply = await insertMessage({
+        role: 'assistant',
+        text: replyText,
+        payload,
+        cardState: 'draft',
+        date,
+      });
+      upsertMessage(reply);
+      if (q.favouriteId) await markFavouriteUsed(q.favouriteId);
+      if (save && (await saveMessageCard(reply))) await get().refreshTotals();
+      return reply.id;
+    },
+
+    removeTurn: async (assistantId) => {
+      const all = get().messages;
+      const idx = all.findIndex((m) => m.id === assistantId);
+      const prev = idx > 0 ? all[idx - 1] : undefined;
+      await deleteEntriesForMessage(assistantId);
+      await deleteMessage(assistantId);
+      const drop = new Set([assistantId]);
+      if (prev?.role === 'user') {
+        await deleteMessage(prev.id);
+        drop.add(prev.id);
+      }
+      set((s) => ({ messages: s.messages.filter((m) => !drop.has(m.id)) }));
+      await get().refreshTotals();
     },
 
     addManualCard: async (afterUserMessageId) => {

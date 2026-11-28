@@ -1,10 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useMemo, useRef, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Image } from 'expo-image';
 import {
   ActivityIndicator,
   Alert,
   FlatList,
+  ScrollView,
   KeyboardAvoidingView,
   Pressable,
   StyleSheet,
@@ -21,6 +23,7 @@ import { useChatStore } from '@/features/chat/chatStore';
 import { MessageItem } from '@/features/chat/MessageItem';
 import { TypingIndicator } from '@/features/chat/TypingIndicator';
 import { DaySwitcher } from '@/features/day/DaySwitcher';
+import { favouriteNames, norm, useFavouritesStore } from '@/features/favourites/favouritesStore';
 import {
   deletePhoto,
   pickMealPhoto,
@@ -32,6 +35,8 @@ import { fontSize, radius, spacing } from '@/theme/colors';
 import { useAppTheme } from '@/theme/useAppTheme';
 import { relativeDayLabel } from '@/utils/date';
 import { fmtKcal } from '@/utils/format';
+
+const MAX_CHIPS = 4;
 
 const EXAMPLES = [
   '2 roti, 1 katori daal mash and salad for lunch',
@@ -68,6 +73,70 @@ function DayHeader() {
         ) : null}
       </View>
     </View>
+  );
+}
+
+/** Favourites and frequent foods as one-tap chips; each adds an editable card to the chat. */
+function QuickChips() {
+  const { colors } = useAppTheme();
+  const favourites = useFavouritesStore((s) => s.favourites);
+  const recents = useFavouritesStore((s) => s.recents);
+  const load = useFavouritesStore((s) => s.load);
+  const logQuick = useChatStore((s) => s.logQuick);
+
+  useFocusEffect(
+    useCallback(() => {
+      load().catch((err: unknown) => console.warn('chips load failed', err));
+    }, [load]),
+  );
+
+  const starred = favouriteNames(favourites);
+  const chips = [
+    ...favourites.slice(0, MAX_CHIPS).map((f) => ({
+      key: `f-${f.id}`,
+      label: f.name,
+      star: true,
+      onPress: () =>
+        void logQuick(
+          { name: f.name, mealType: f.mealType, items: f.items, favouriteId: f.id },
+          { save: false },
+        ),
+    })),
+    ...recents
+      .filter((r) => !starred.has(norm(r.name)))
+      .map((r) => ({
+        key: `r-${norm(r.name)}`,
+        label: r.name,
+        star: false,
+        onPress: () => void logQuick({ name: r.name, mealType: null, items: [r] }, { save: false }),
+      })),
+  ].slice(0, MAX_CHIPS * 2);
+  if (chips.length === 0) return null;
+
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={styles.chipRow}
+      style={[styles.chipBar, { borderTopColor: colors.border, backgroundColor: colors.surface }]}>
+      {chips.map((c) => (
+        <Pressable
+          key={c.key}
+          onPress={c.onPress}
+          accessibilityRole="button"
+          accessibilityLabel={`Add ${c.label}`}
+          style={[
+            styles.quickChip,
+            { borderColor: colors.border, backgroundColor: colors.surfaceAlt },
+          ]}>
+          {c.star ? <Ionicons name="star" size={12} color={colors.accent} /> : null}
+          <AppText variant="caption" numberOfLines={1}>
+            {c.label}
+          </AppText>
+        </Pressable>
+      ))}
+    </ScrollView>
   );
 }
 
@@ -202,6 +271,7 @@ export default function LogScreen() {
           />
         )}
 
+        {!photo && !text ? <QuickChips /> : null}
         {photo ? (
           <View
             style={[
@@ -320,6 +390,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     fontSize: fontSize.md,
+  },
+  chipBar: { flexGrow: 0, borderTopWidth: StyleSheet.hairlineWidth },
+  chipRow: { gap: spacing.sm, paddingHorizontal: spacing.sm, paddingVertical: spacing.sm },
+  quickChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderWidth: 1,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    minHeight: 36,
+    maxWidth: 200,
   },
   camera: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   preview: {

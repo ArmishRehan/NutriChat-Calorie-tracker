@@ -46,6 +46,8 @@ interface LogCardProps {
   onEditSaved?: () => void;
   /** Saved card: remove the entries from the log. */
   onDeleteSaved?: () => void;
+  /** Saved card with food: save it as a favourite. */
+  onFavourite?: () => void;
 }
 
 function ConfidenceDot({ level }: { level: DraftFood['confidence'] }) {
@@ -70,6 +72,7 @@ export function LogCard({
   onDiscard,
   onEditSaved,
   onDeleteSaved,
+  onFavourite,
 }: LogCardProps) {
   const { colors } = useAppTheme();
   const [editing, setEditing] = useState<{ item: DraftFood; isNew: boolean } | null>(null);
@@ -129,6 +132,15 @@ export function LogCard({
             {card.foods.length > 0 ? `Saved to ${MEAL_LABEL[card.mealType]}` : 'Saved'}
           </AppText>
           <View style={styles.flex} />
+          {onFavourite && card.foods.length > 0 ? (
+            <Pressable
+              onPress={onFavourite}
+              accessibilityRole="button"
+              accessibilityLabel="Save as favourite"
+              hitSlop={8}>
+              <Ionicons name="star-outline" size={18} color={colors.accent} />
+            </Pressable>
+          ) : null}
           {onEditSaved ? (
             <Pressable
               onPress={onEditSaved}

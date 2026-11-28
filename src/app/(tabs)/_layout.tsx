@@ -42,6 +42,10 @@ export default function TabLayout() {
       <Tabs.Screen name="index" options={{ title: 'Today', tabBarIcon: iconFor('today') }} />
       <Tabs.Screen name="log" options={{ title: 'Log', tabBarIcon: iconFor('chatbubbles') }} />
       <Tabs.Screen
+        name="favourites"
+        options={{ title: 'Favourites', tabBarIcon: iconFor('star') }}
+      />
+      <Tabs.Screen
         name="progress"
         options={{ title: 'Progress', tabBarIcon: iconFor('stats-chart') }}
       />

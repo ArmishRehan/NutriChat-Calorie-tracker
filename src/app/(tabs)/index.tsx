@@ -21,9 +21,11 @@ import {
   type FoodEntry,
   type RawRow,
 } from '@/db/logRepo';
+import { toFavouriteItem } from '@/db/favouritesRepo';
 import { useChatStore } from '@/features/chat/chatStore';
 import { DaySwitcher } from '@/features/day/DaySwitcher';
 import { useDaySync } from '@/features/day/useDaySync';
+import { SaveFavouriteModal } from '@/features/favourites/SaveFavouriteModal';
 import { ExerciseEditor } from '@/features/log/ExerciseEditor';
 import { FoodEditor } from '@/features/log/FoodEditor';
 import { CalorieRing } from '@/features/today/CalorieRing';
@@ -63,6 +65,7 @@ export default function TodayScreen() {
   const [entries, setEntries] = useState<DayEntries>(EMPTY);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [removed, setRemoved] = useState<Removed | null>(null);
+  const [favMeal, setFavMeal] = useState<MealType | null>(null);
 
   // Reload whenever the day changes or anything is logged/edited (totals change then too).
   useEffect(() => {
@@ -178,14 +181,26 @@ export default function TodayScreen() {
                   <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
                 </Pressable>
               ))}
-              <Pressable
-                onPress={() => router.navigate('/log')}
-                accessibilityRole="button"
-                accessibilityLabel={`Add to ${MEAL_LABEL[meal]}`}
-                style={styles.addRow}>
-                <Ionicons name="add-circle-outline" size={18} color={colors.accent} />
-                <AppText tone="accent">Add food</AppText>
-              </Pressable>
+              <View style={styles.mealActions}>
+                <Pressable
+                  onPress={() => router.navigate('/log')}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Add to ${MEAL_LABEL[meal]}`}
+                  style={styles.addRow}>
+                  <Ionicons name="add-circle-outline" size={18} color={colors.accent} />
+                  <AppText tone="accent">Add food</AppText>
+                </Pressable>
+                {g.items.length > 0 ? (
+                  <Pressable
+                    onPress={() => setFavMeal(meal)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Save ${MEAL_LABEL[meal]} as a favourite`}
+                    style={styles.addRow}>
+                    <Ionicons name="star-outline" size={18} color={colors.accent} />
+                    <AppText tone="accent">Save as favourite</AppText>
+                  </Pressable>
+                ) : null}
+              </View>
             </Card>
           );
         })}
@@ -324,6 +339,14 @@ export default function TodayScreen() {
         />
       ) : null}
 
+      {favMeal ? (
+        <SaveFavouriteModal
+          items={meals.byMeal[favMeal].items.map((f) => toFavouriteItem(foodEntryToDraft(f)))}
+          mealType={favMeal}
+          onClose={() => setFavMeal(null)}
+        />
+      ) : null}
+
       {removed ? (
         <UndoBar
           token={String(removed.row.id)}
@@ -367,6 +390,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
     minHeight: 44,
   },
+  mealActions: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap' },
   waterButtons: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
   waterBtn: {
     flexDirection: 'row',

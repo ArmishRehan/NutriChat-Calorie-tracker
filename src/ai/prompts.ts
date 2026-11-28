@@ -48,6 +48,11 @@ ${portionTableText()}
   ONLY what the latest message mentions. Never copy items from earlier replies — anything
   marked "ALREADY SAVED" is in the log already and must not be returned again.
 
+## Saved favourites
+- The context may list the user's saved favourites. If the user names one or says "my usual …"
+  that matches, return its items with exactly the saved values (confidence high), scaled if they
+  say e.g. "half" or "double".
+
 ## Exercise
 - Estimate calories burned with MET values × the user's current weight (kg, from context) ×
   duration in hours. Brisk walking ≈ 4.3 MET, running 10 km/h ≈ 9.8 MET, cycling moderate ≈ 7,
@@ -88,6 +93,8 @@ export interface PromptContext {
   pastDay: boolean;
   /** The user's glass of water, in ml. */
   glassMl?: number;
+  /** One line per saved favourite, e.g. "Usual breakfast (breakfast): 2 piece Paratha 520 kcal". */
+  favourites?: string[];
   profile: {
     sex: string;
     age: number;
@@ -127,6 +134,9 @@ export function buildContextBlock(c: PromptContext): string {
   if (c.targets) {
     const t = c.targets;
     lines.push(`Daily targets: ${t.kcal} kcal, P ${t.proteinG} g, C ${t.carbsG} g, F ${t.fatG} g.`);
+  }
+  if (c.favourites?.length) {
+    lines.push(['Saved favourites:', ...c.favourites.map((f) => `- ${f}`)].join('\n'));
   }
   const d = c.today;
   lines.push(
