@@ -142,7 +142,7 @@ To be safe, make a backup first: **Settings → Reminders & data → Create back
 
 For changes to screens, text or AI behaviour:
 ```
-npx eas-cli@latest update --channel preview --environment preview --message "what changed"
+npx eas-cli@latest update --channel preview --environment preview --platform android --message "what changed"
 ```
 Then close NutriChat fully and open it again (sometimes twice). New phone features (new native
 modules) still need a new build.
