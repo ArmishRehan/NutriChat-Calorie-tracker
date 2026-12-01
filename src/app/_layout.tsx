@@ -93,6 +93,9 @@ export default function RootLayout() {
             <Stack.Screen name="edit-profile" />
             <Stack.Screen name="favourite-edit" />
             <Stack.Screen name="connect-ai" options={{ presentation: 'modal' }} />
+            {/* Listed here so "Delete all data" leaves them and returns to the welcome pages. */}
+            <Stack.Screen name="data" />
+            <Stack.Screen name="reminders" />
           </Stack.Protected>
           <Stack.Protected guard={!onboardingComplete}>
             <Stack.Screen name="onboarding" />
