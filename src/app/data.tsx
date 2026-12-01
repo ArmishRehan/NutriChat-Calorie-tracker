@@ -19,6 +19,7 @@ import {
   pickBackup,
   restoreBackup,
 } from '@/features/backup/backupFiles';
+import { GoogleBackupCard } from '@/features/google/GoogleBackupCard';
 import { cleanUpPhotos } from '@/features/photo/cleanup';
 import { appToday } from '@/stores/appDay';
 import { PHOTO_KEEP_OPTIONS, useDataPrefsStore, type PhotoKeepDays } from '@/stores/dataPrefsStore';
@@ -171,8 +172,10 @@ export default function DataScreen() {
 
       {message ? <Banner tone={message.tone}>{message.text}</Banner> : null}
 
+      <GoogleBackupCard />
+
       <Card>
-        <AppText variant="heading">Back up</AppText>
+        <AppText variant="heading">Backup file</AppText>
         <AppText tone="secondary">
           Saves everything into one file you can keep anywhere. Use it to move to a new phone or
           after reinstalling. Your AI key is not included.
@@ -197,8 +200,7 @@ export default function DataScreen() {
           disabled={busy !== null}
         />
         <AppText variant="caption" tone="secondary">
-          {lastBackup ? `Last backup: ${when(lastBackup)}` : 'No backup yet.'} Automatic Google
-          Drive backup comes with the installed app.
+          {lastBackup ? `Last backup file: ${when(lastBackup)}` : 'No backup file yet.'}
         </AppText>
       </Card>
 

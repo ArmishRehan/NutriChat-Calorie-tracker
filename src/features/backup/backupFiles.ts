@@ -32,11 +32,8 @@ async function referencedPhotoNames(): Promise<Set<string>> {
   return new Set(rows.map((r) => photoFileName(r.uri)));
 }
 
-/**
- * Writes a backup file and opens the share sheet (save to Drive, WhatsApp to yourself, email…).
- * Returns what was backed up.
- */
-export async function exportBackup(includePhotos: boolean): Promise<BackupSummary> {
+/** Builds a backup of everything, with the meal photos still in use if asked. */
+export async function buildBackup(includePhotos: boolean): Promise<Backup> {
   let photos: Record<string, string> | undefined;
   if (includePhotos) {
     photos = {};
@@ -46,7 +43,24 @@ export async function exportBackup(includePhotos: boolean): Promise<BackupSummar
       if (f.exists) photos[name] = await f.base64();
     }
   }
-  const backup = await createBackup(photos);
+  return createBackup(photos);
+}
+
+/** Checks a backup's text (from a file or Google Drive) against this app's database. */
+export async function readBackupText(
+  text: string,
+): Promise<{ backup: Backup; summary: BackupSummary }> {
+  const db = await getDb();
+  const backup = parseBackup(text, await getSchemaVersion(db));
+  return { backup, summary: summarize(backup) };
+}
+
+/**
+ * Writes a backup file and opens the share sheet (save to Drive, WhatsApp to yourself, email…).
+ * Returns what was backed up.
+ */
+export async function exportBackup(includePhotos: boolean): Promise<BackupSummary> {
+  const backup = await buildBackup(includePhotos);
   const file = new File(Paths.cache, `nutrichat-backup-${toDateKey()}.json`);
   if (file.exists) file.delete();
   file.create();
@@ -70,10 +84,7 @@ export async function pickBackup(): Promise<{ backup: Backup; summary: BackupSum
   });
   const asset = res.canceled ? null : res.assets?.[0];
   if (!asset) return null;
-  const text = await new File(asset.uri).text();
-  const db = await getDb();
-  const backup = parseBackup(text, await getSchemaVersion(db));
-  return { backup, summary: summarize(backup) };
+  return readBackupText(await new File(asset.uri).text());
 }
 
 /** Reloads every store after the data underneath changed completely. */

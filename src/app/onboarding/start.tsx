@@ -8,18 +8,54 @@ import { Banner } from '@/components/Banner';
 import { Screen } from '@/components/Screen';
 import { backupDateLabel, describeBackup } from '@/features/backup/backup';
 import { pickBackup, restoreBackup } from '@/features/backup/backupFiles';
+import { signInErrorMessage } from '@/features/google/googleAccount';
+import { confirmDriveRestore } from '@/features/google/GoogleBackupCard';
+import { useGoogleStore } from '@/features/google/googleStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { radius, spacing } from '@/theme/colors';
 import { useAppTheme } from '@/theme/useAppTheme';
 
 /**
  * "How do you want to start?" New users set up from scratch; people moving phones bring
- * their data back from a backup file. (Google sign-in will join this page later.)
+ * their data back from Google Drive or a backup file.
  */
 export default function StartChoice() {
   const { colors } = useAppTheme();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'google' | 'file' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const googleAvailable = useGoogleStore((s) => s.available);
+
+  /** After a restore the app opens on Today by itself; if setup is still missing, do it. */
+  const afterRestore = () => {
+    if (!useSettingsStore.getState().onboardingComplete) router.push('/onboarding/api-key');
+  };
+
+  const continueWithGoogle = async () => {
+    setError(null);
+    setBusy('google');
+    try {
+      const google = useGoogleStore.getState();
+      const account = await google.signIn();
+      if (!account) return;
+      const found = await google.findBackup();
+      if (!found) {
+        router.push('/onboarding/api-key'); // new here: backups start once setup is done
+        return;
+      }
+      confirmDriveRestore(
+        found,
+        (r) => {
+          if (r.ok) afterRestore();
+          else setError(r.error);
+        },
+        { label: 'Start fresh', onPress: () => router.push('/onboarding/api-key') },
+      );
+    } catch (err) {
+      setError(signInErrorMessage(err));
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const restore = async () => {
     setError(null);
@@ -40,19 +76,13 @@ export default function StartChoice() {
         {
           text: 'Restore',
           onPress: () => {
-            setBusy(true);
+            setBusy('file');
             restoreBackup(backup)
-              .then(() => {
-                // A full backup includes the finished setup, so the app opens on Today by
-                // itself. If it somehow didn't, carry on with the normal setup.
-                if (!useSettingsStore.getState().onboardingComplete) {
-                  router.push('/onboarding/api-key');
-                }
-              })
+              .then(afterRestore)
               .catch((err: unknown) =>
                 setError(`Restore failed. ${err instanceof Error ? err.message : String(err)}`),
               )
-              .finally(() => setBusy(false));
+              .finally(() => setBusy(null));
           },
         },
       ],
@@ -72,20 +102,30 @@ export default function StartChoice() {
 
       {error ? <Banner tone="error">{error}</Banner> : null}
 
+      {googleAvailable ? (
+        <Option
+          icon="logo-google"
+          title="Continue with Google"
+          body="Brings back your data from Google Drive, and backs up every day from now on."
+          onPress={() => void continueWithGoogle()}
+          disabled={busy !== null}
+          loading={busy === 'google'}
+        />
+      ) : null}
       <Option
         icon="sparkles"
         title="I'm new here"
         body="Connect the AI and set your goal. Takes about 3 minutes."
         onPress={() => router.push('/onboarding/api-key')}
-        disabled={busy}
+        disabled={busy !== null}
       />
       <Option
         icon="cloud-download"
-        title="Restore my data"
+        title="Restore from a file"
         body="Moving from another phone? Pick the NutriChat backup file you made there."
         onPress={() => void restore()}
-        disabled={busy}
-        loading={busy}
+        disabled={busy !== null}
+        loading={busy === 'file'}
       />
     </Screen>
   );
@@ -99,7 +139,7 @@ function Option({
   disabled,
   loading,
 }: {
-  icon: 'sparkles' | 'cloud-download';
+  icon: 'sparkles' | 'cloud-download' | 'logo-google';
   title: string;
   body: string;
   onPress: () => void;

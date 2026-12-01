@@ -2,9 +2,10 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Notifications from 'expo-notifications';
 import { router, Tabs } from 'expo-router';
 import { useEffect, type ComponentProps } from 'react';
-import type { ColorValue } from 'react-native';
+import { AppState, type ColorValue } from 'react-native';
 
 import { startOfflineQueueWatcher, useChatStore } from '@/features/chat/chatStore';
+import { useGoogleStore } from '@/features/google/googleStore';
 import { cleanUpPhotos } from '@/features/photo/cleanup';
 import { applyReminders, initNotifications } from '@/features/reminders/reminders';
 import { appToday } from '@/stores/appDay';
@@ -56,6 +57,21 @@ export default function TabLayout() {
     const sub = Notifications.addNotificationResponseReceivedListener((r) => {
       const open = r.notification.request.content.data?.open;
       router.navigate(open === 'progress' ? '/progress' : '/log');
+    });
+    return () => sub.remove();
+  }, []);
+
+  // Google Drive: reconnect the account, then back up once a day (on start and whenever the
+  // app comes back to the front).
+  useEffect(() => {
+    const google = useGoogleStore.getState();
+    if (!google.available) return;
+    google
+      .hydrate()
+      .then(() => useGoogleStore.getState().autoBackupIfDue())
+      .catch((err: unknown) => console.warn('Google startup failed', err));
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void useGoogleStore.getState().autoBackupIfDue();
     });
     return () => sub.remove();
   }, []);

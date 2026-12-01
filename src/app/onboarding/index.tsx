@@ -87,6 +87,11 @@ export default function Welcome() {
             <AppText tone="secondary" style={styles.center}>
               {item.body}
             </AppText>
+            {'byline' in item ? (
+              <AppText variant="caption" tone="secondary" style={styles.byline}>
+                {item.byline}
+              </AppText>
+            ) : null}
           </View>
         )}
       />
@@ -114,6 +119,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   center: { textAlign: 'center' },
+  byline: { letterSpacing: 1.5, marginTop: spacing.md },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: spacing.xs },
   dot: { width: 8, height: 8, borderRadius: 4 },
   dotActive: { width: 20 },
