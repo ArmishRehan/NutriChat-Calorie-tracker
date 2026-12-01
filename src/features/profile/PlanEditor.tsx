@@ -5,7 +5,7 @@ import { Banner } from '@/components/Banner';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { TextField } from '@/components/TextField';
-import { type PlanBreakdown } from '@/features/profile/calc';
+import { fibreTargetG, type PlanBreakdown } from '@/features/profile/calc';
 import type { TargetsDraft } from '@/features/profile/targetsDraft';
 import { spacing } from '@/theme/colors';
 
@@ -17,6 +17,12 @@ interface PlanEditorProps {
   onChange: (patch: Partial<TargetsDraft>) => void;
   onRedistribute: () => void;
   onReset: () => void;
+}
+
+/** Fibre follows the calorie target; null while the calories box isn't a number yet. */
+function fibreForDraft(kcal: string): number | null {
+  const n = Number(kcal.replace(',', '.'));
+  return Number.isFinite(n) && n > 0 ? fibreTargetG(n) : null;
 }
 
 function MathRow({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
@@ -109,6 +115,10 @@ export function PlanEditor({
             error={errors.fatG}
           />
         </View>
+        <MathRow
+          label="Fibre (14 g per 1,000 kcal)"
+          value={fibreForDraft(draft.kcal) === null ? '...' : `${fibreForDraft(draft.kcal)} g`}
+        />
         <TextField
           label="Water"
           value={draft.waterMl}
