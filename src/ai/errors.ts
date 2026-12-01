@@ -1,6 +1,7 @@
 /** Provider-agnostic error categories the UI knows how to present. */
 export type AIErrorKind =
-  | 'invalid_key'
+  | 'no_key' // nothing saved yet: not an error the user caused, just "connect the AI"
+  | 'invalid_key' // a key Google actually rejected
   | 'rate_limited' // per-minute limit: retry with backoff
   | 'quota_exceeded' // daily limit: don't retry
   | 'network' // offline / DNS: queue and retry later
@@ -30,11 +31,16 @@ export class AIError extends Error {
   }
 }
 
+export const NO_KEY_TEXT = 'Connect the AI to get estimates. It’s free and takes 2 minutes.';
+export const BAD_KEY_TEXT = 'Your AI key isn’t working. Tap to fix.';
+
 /** Friendly, user-facing text for each error kind. */
 export function userMessage(err: AIError): string {
   switch (err.kind) {
+    case 'no_key':
+      return NO_KEY_TEXT;
     case 'invalid_key':
-      return 'Your Gemini API key is invalid or has no access. Check it in Settings.';
+      return BAD_KEY_TEXT;
     case 'rate_limited':
       return 'Rate limit reached. Try again in a minute.';
     case 'quota_exceeded':

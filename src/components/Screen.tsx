@@ -1,5 +1,11 @@
-import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
+import type { ReactNode, RefObject } from 'react';
+import {
+  KeyboardAvoidingView,
+  ScrollView,
+  StyleSheet,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 import { spacing } from '@/theme/colors';
@@ -11,6 +17,8 @@ interface ScreenProps {
   edges?: Edge[];
   /** Pinned below the scroll area (e.g. a "Continue" button); stays above the keyboard. */
   footer?: ReactNode;
+  /** Lets a screen scroll itself (e.g. back to the top when opened from a link). */
+  scrollRef?: RefObject<ScrollViewInstance | null>;
 }
 
 /**
@@ -18,13 +26,20 @@ interface ScreenProps {
  * Android 15+ is edge-to-edge, so the window no longer resizes for the keyboard —
  * KeyboardAvoidingView with "padding" handles it on both platforms.
  */
-export function Screen({ children, scroll = true, edges = ['top'], footer }: ScreenProps) {
+export function Screen({
+  children,
+  scroll = true,
+  edges = ['top'],
+  footer,
+  scrollRef,
+}: ScreenProps) {
   const { colors } = useAppTheme();
   return (
     <SafeAreaView edges={edges} style={[styles.root, { backgroundColor: colors.background }]}>
       <KeyboardAvoidingView behavior="padding" style={styles.root}>
         {scroll ? (
           <ScrollView
+            ref={scrollRef}
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag">

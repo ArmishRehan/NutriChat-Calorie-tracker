@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AppText } from '@/components/AppText';
 import { getDb } from '@/db/client';
+import { useAiKeyStore } from '@/features/apiKey/aiKeyStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { spacing } from '@/theme/colors';
 import { useAppTheme } from '@/theme/useAppTheme';
@@ -26,6 +27,7 @@ function useBootstrap(): { ready: boolean; error: string | null } {
       try {
         await getDb(); // opens + migrates
         await hydrate();
+        await useAiKeyStore.getState().refresh();
         if (!cancelled) setState({ ready: true, error: null });
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
@@ -83,6 +85,7 @@ export default function RootLayout() {
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="edit-profile" />
             <Stack.Screen name="favourite-edit" />
+            <Stack.Screen name="connect-ai" options={{ presentation: 'modal' }} />
           </Stack.Protected>
           <Stack.Protected guard={!onboardingComplete}>
             <Stack.Screen name="onboarding" />

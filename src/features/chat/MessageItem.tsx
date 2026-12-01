@@ -4,9 +4,12 @@ import { router } from 'expo-router';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { BAD_KEY_TEXT, NO_KEY_TEXT } from '@/ai/errors';
 import { AppText } from '@/components/AppText';
+import { Button } from '@/components/Button';
 import type { ChatMessage } from '@/db/chatRepo';
 import { useChatStore } from '@/features/chat/chatStore';
+import { NO_KEY_ERROR } from '@/features/chat/queuePolicy';
 import { toFavouriteItem } from '@/db/favouritesRepo';
 import { openFavouriteEditor } from '@/features/favourites/favouritesStore';
 import { LogCard } from '@/features/log/LogCard';
@@ -22,6 +25,41 @@ function UserStatus({ m }: { m: ChatMessage }) {
   const thinking = useChatStore((s) => s.thinkingFor === m.id);
 
   if (m.status === 'sent' || thinking) return null;
+
+  if (m.status === 'pending' && m.error === NO_KEY_ERROR) {
+    // Waiting for a key: calm card, sent automatically once the AI is connected.
+    return (
+      <View
+        style={[styles.noKey, { backgroundColor: colors.surface }]}
+        accessibilityLiveRegion="polite">
+        <View style={styles.noKeyTop}>
+          <AppText variant="caption" tone="secondary" style={styles.shrink}>
+            {NO_KEY_TEXT}
+          </AppText>
+          <Pressable
+            onPress={() => void removeMessage(m.id)}
+            accessibilityRole="button"
+            accessibilityLabel="Remove this message"
+            hitSlop={8}>
+            <Ionicons name="close" size={16} color={colors.textSecondary} />
+          </Pressable>
+        </View>
+        <View style={styles.noKeyActions}>
+          <View style={styles.flex}>
+            <Button
+              label="Enter manually"
+              variant="secondary"
+              size="small"
+              onPress={() => void addManualCard(m.id)}
+            />
+          </View>
+          <View style={styles.flex}>
+            <Button label="Connect AI" size="small" onPress={() => router.push('/connect-ai')} />
+          </View>
+        </View>
+      </View>
+    );
+  }
 
   if (m.status === 'pending') {
     if (!m.error) return null;
@@ -43,12 +81,24 @@ function UserStatus({ m }: { m: ChatMessage }) {
   // failed
   const malformed = m.error?.startsWith('malformed:');
   const text = malformed ? m.error!.slice('malformed:'.length) : (m.error ?? 'Failed');
-  const keyProblem = /API key/i.test(text);
+  // Older messages may still carry the previous, technical wording.
+  const keyProblem = text === BAD_KEY_TEXT || /API key/i.test(text);
   return (
     <View style={styles.failedBox} accessibilityRole="alert">
-      <AppText variant="caption" tone="danger">
-        {text}
-      </AppText>
+      {keyProblem ? (
+        <Pressable
+          onPress={() => router.navigate({ pathname: '/settings', params: { focus: 'ai' } })}
+          accessibilityRole="button"
+          hitSlop={8}>
+          <AppText variant="caption" tone="danger" style={styles.underline}>
+            {BAD_KEY_TEXT}
+          </AppText>
+        </Pressable>
+      ) : (
+        <AppText variant="caption" tone="danger">
+          {text}
+        </AppText>
+      )}
       <View style={styles.statusActions}>
         <Pressable onPress={() => void retry(m.id)} accessibilityRole="button" hitSlop={8}>
           <AppText variant="caption" tone="accent" style={styles.bold}>
@@ -65,16 +115,6 @@ function UserStatus({ m }: { m: ChatMessage }) {
             Remove
           </AppText>
         </Pressable>
-        {keyProblem ? (
-          <Pressable
-            onPress={() => router.navigate('/settings')}
-            accessibilityRole="button"
-            hitSlop={8}>
-            <AppText variant="caption" tone="accent" style={styles.bold}>
-              Open Settings
-            </AppText>
-          </Pressable>
-        ) : null}
       </View>
     </View>
   );
@@ -184,4 +224,14 @@ const styles = StyleSheet.create({
   statusActions: { flexDirection: 'row', gap: spacing.lg },
   bold: { fontWeight: '600' },
   shrink: { flexShrink: 1 },
+  flex: { flex: 1 },
+  underline: { textDecorationLine: 'underline' },
+  noKey: {
+    alignSelf: 'stretch',
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  noKeyTop: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+  noKeyActions: { flexDirection: 'row', gap: spacing.sm },
 });

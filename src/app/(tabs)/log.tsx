@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Image } from 'expo-image';
 import {
@@ -20,6 +20,7 @@ import { ActionSheet } from '@/components/ActionSheet';
 import { AppText } from '@/components/AppText';
 import { EmptyState } from '@/components/EmptyState';
 import { UndoBar } from '@/components/UndoBar';
+import { useAiKeyStore } from '@/features/apiKey/aiKeyStore';
 import { buildChatRows, visibleMessages, type ChatRow } from '@/features/chat/chatRows';
 import { useChatStore } from '@/features/chat/chatStore';
 import { MessageItem } from '@/features/chat/MessageItem';
@@ -149,6 +150,13 @@ export default function LogScreen() {
 
   useDaySync();
   const daySwipe = useDaySwipe();
+  const hasKey = useAiKeyStore((s) => s.hasKey);
+  const refreshKey = useAiKeyStore((s) => s.refresh);
+  useFocusEffect(
+    useCallback(() => {
+      void refreshKey();
+    }, [refreshKey]),
+  );
 
   // Newest first for an inverted list (keeps the latest message pinned above the input).
   // Discarded/deleted turns are hidden so the chat only shows what counts.
@@ -275,6 +283,20 @@ export default function LogScreen() {
               <Ionicons name="close-circle" size={24} color={colors.textSecondary} />
             </Pressable>
           </View>
+        ) : null}
+        {hasKey === false ? (
+          <Pressable
+            onPress={() => router.push('/connect-ai')}
+            accessibilityRole="button"
+            accessibilityLabel="AI not connected. Connect"
+            style={[styles.keyBanner, { borderTopColor: colors.border }]}>
+            <AppText variant="caption" tone="secondary">
+              AI not connected ·{' '}
+              <AppText variant="caption" tone="accent" style={styles.bold}>
+                Connect
+              </AppText>
+            </AppText>
+          </Pressable>
         ) : null}
         <View
           style={[
@@ -423,4 +445,9 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   send: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   bold: { fontWeight: '600' },
+  keyBanner: {
+    alignItems: 'center',
+    paddingVertical: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
 });

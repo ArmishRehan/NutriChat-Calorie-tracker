@@ -13,7 +13,7 @@ export async function createAIClient(
   opts: { forPhoto?: boolean } = {},
 ): Promise<GeminiClient> {
   const key = apiKey ?? (await getApiKey());
-  if (!key) throw new AIError('invalid_key', 'No Gemini API key saved yet.');
+  if (!key) throw new AIError('no_key', 'No Gemini API key saved yet.');
   const { modelId, fallbackModelIds, photoModelId } = useSettingsStore.getState();
   const chain = modelChainFor({ modelId, fallbackModelIds, photoModelId }, !!opts.forPhoto);
   return new GeminiClient({

@@ -3,6 +3,7 @@ import { Alert } from 'react-native';
 import { create } from 'zustand';
 
 import { createAIClient } from '@/ai';
+import { getApiKey } from '@/ai/apiKeyStore';
 import { AIError, userMessage } from '@/ai/errors';
 import {
   deleteMessage,
@@ -24,7 +25,8 @@ import {
 import { getLatestWeightKg, getProfile, getTargetsFor } from '@/db/profileRepo';
 import { buildHistory, buildPromptContext } from '@/features/chat/buildRequest';
 import { mergeMessages } from '@/features/chat/mergeMessages';
-import { isStalePending, STALE_ERROR } from '@/features/chat/queuePolicy';
+import { isStalePending, NO_KEY_ERROR, STALE_ERROR } from '@/features/chat/queuePolicy';
+import { useAiKeyStore } from '@/features/apiKey/aiKeyStore';
 import { combineReply } from '@/features/chat/replyText';
 import { deletePhoto, readPhotoBase64 } from '@/features/photo/photos';
 import {
@@ -239,14 +241,24 @@ export const useChatStore = create<ChatState>((set, get) => {
     } catch (err) {
       const e = err instanceof AIError ? err : null;
       const offline = e?.kind === 'network';
+      // No key yet: the message waits (not failed) and is sent once the user connects.
+      const noKey = e?.kind === 'no_key';
       const msg = e ? userMessage(e) : err instanceof Error ? err.message : String(err);
-      const status = offline ? 'pending' : 'failed';
-      const error =
-        e?.kind === 'malformed_output'
+      const status = offline || noKey ? 'pending' : 'failed';
+      const error = noKey
+        ? NO_KEY_ERROR
+        : e?.kind === 'malformed_output'
           ? `malformed:${msg}`
           : offline
             ? 'Waiting for internet… will send automatically.'
             : msg;
+      if (noKey) {
+        useAiKeyStore.getState().setHasKey(false);
+      } else {
+        // Technical detail for Settings > Advanced (the chat shows only the friendly text).
+        const parts = [msg, e?.message, e?.detail].filter((x): x is string => !!x);
+        useAiKeyStore.getState().setLastError([...new Set(parts)].join('\n\n'));
+      }
       console.warn('analyse failed', e?.kind, e?.detail ?? e?.message ?? err);
       await updateMessage(userMsg.id, { status, error }).catch(() => undefined);
       patchMessage(userMsg.id, { status, error });
@@ -365,6 +377,17 @@ export const useChatStore = create<ChatState>((set, get) => {
             await updateMessage(next.id, { status: 'failed', error: STALE_ERROR });
             patchMessage(next.id, { status: 'failed', error: STALE_ERROR });
             continue;
+          }
+          if (!(await getApiKey())) {
+            // Nothing to send with: every waiting message shows "Connect the AI" and is sent
+            // automatically once a key is saved (connect.ts calls processQueue).
+            useAiKeyStore.getState().setHasKey(false);
+            for (const m of await listPendingMessages()) {
+              if (m.role !== 'user' || m.error === NO_KEY_ERROR) continue;
+              await updateMessage(m.id, { error: NO_KEY_ERROR });
+              patchMessage(m.id, { error: NO_KEY_ERROR });
+            }
+            break;
           }
           if (!(await onlineNow())) {
             const error = 'Waiting for internet… will send automatically.';

@@ -1,5 +1,5 @@
 import type { ChatMessage } from '@/db/chatRepo';
-import { isStalePending, STALE_PENDING_MS } from '@/features/chat/queuePolicy';
+import { isStalePending, NO_KEY_ERROR, STALE_PENDING_MS } from '@/features/chat/queuePolicy';
 
 const NOW = Date.parse('2026-11-28T12:00:00Z');
 const msg = (ageMs: number, extra: Partial<ChatMessage> = {}): ChatMessage => ({
@@ -22,6 +22,9 @@ describe('isStalePending', () => {
   });
   it('stops old attempts from being answered later (the repeated-coffee bug)', () => {
     expect(isStalePending(msg(STALE_PENDING_MS + 1), NOW)).toBe(true);
+  });
+  it('never expires a message waiting for the AI to be connected', () => {
+    expect(isStalePending(msg(STALE_PENDING_MS * 100, { error: NO_KEY_ERROR }), NOW)).toBe(false);
   });
   it('only applies to pending user messages', () => {
     expect(isStalePending(msg(STALE_PENDING_MS * 10, { status: 'failed' }), NOW)).toBe(false);

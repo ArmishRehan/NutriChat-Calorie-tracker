@@ -1,10 +1,13 @@
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Switch, View, type ScrollViewInstance } from 'react-native';
 
+import { ActionSheet } from '@/components/ActionSheet';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Screen } from '@/components/Screen';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { TextField } from '@/components/TextField';
@@ -13,7 +16,9 @@ import { getApiUsage } from '@/db/apiUsageRepo';
 import { getDb } from '@/db/client';
 import { getSchemaVersion } from '@/db/migrate';
 import { getLatestWeightKg, getProfile, getTargetsFor } from '@/db/profileRepo';
+import { useAiKeyStore } from '@/features/apiKey/aiKeyStore';
 import { ApiKeyPanel } from '@/features/apiKey/ApiKeyPanel';
+import { removeKey } from '@/features/apiKey/connect';
 import type { NutritionTargets, Profile } from '@/features/profile/types';
 import {
   DAY_START_HOURS,
@@ -132,9 +137,103 @@ function AutoSaveToggle() {
         value={on}
         onValueChange={(v) => void setOn(v)}
         trackColor={{ true: colors.accent, false: colors.border }}
+        thumbColor={colors.surface}
+        ios_backgroundColor={colors.border}
         accessibilityLabel="Auto-save high-confidence entries"
       />
     </View>
+  );
+}
+
+/** The one AI setting most people need: is it connected? Tap to connect, change or remove. */
+function AIRow() {
+  const { colors } = useAppTheme();
+  const hasKey = useAiKeyStore((s) => s.hasKey);
+  const [menu, setMenu] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const connect = () => router.push('/connect-ai');
+
+  return (
+    <Card>
+      <Pressable
+        onPress={hasKey ? () => setMenu(true) : connect}
+        accessibilityRole="button"
+        accessibilityLabel={hasKey ? 'AI connected. Change or remove the key' : 'Connect the AI'}
+        style={styles.aiRow}>
+        <Ionicons name="sparkles-outline" size={22} color={colors.accent} />
+        <View style={styles.flex}>
+          <AppText style={styles.bold}>AI</AppText>
+          <AppText variant="caption" tone={hasKey ? 'accent' : 'secondary'}>
+            {hasKey ? 'Connected ✓' : 'Not connected'}
+          </AppText>
+        </View>
+        {hasKey ? (
+          <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+        ) : (
+          <Button label="Connect" size="small" onPress={connect} />
+        )}
+      </Pressable>
+      <ActionSheet
+        visible={menu}
+        title="AI key"
+        message="Changing the key never affects your logged data. It is stored on this phone."
+        options={[
+          { label: 'Change key', icon: 'key-outline', onPress: connect },
+          { label: 'Remove key', icon: 'trash-outline', onPress: () => setConfirm(true) },
+        ]}
+        onClose={() => setMenu(false)}
+      />
+      <ConfirmDialog
+        visible={confirm}
+        title="Remove the AI key?"
+        message="AI estimates stop until you connect again. Your logged data stays."
+        confirmLabel="Remove"
+        destructive
+        onCancel={() => setConfirm(false)}
+        onConfirm={() => {
+          setConfirm(false);
+          void removeKey();
+        }}
+      />
+    </Card>
+  );
+}
+
+/** Model choice, request count, auto-save and key diagnostics. Collapsed by default. */
+function AdvancedSettings({ usage, onRefresh }: { usage: number | null; onRefresh: () => void }) {
+  const { colors } = useAppTheme();
+  const [open, setOpen] = useState(false);
+  return (
+    <Card>
+      <Pressable
+        onPress={() => setOpen((o) => !o)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        style={styles.aiRow}>
+        <AppText variant="heading" style={styles.flex}>
+          Advanced
+        </AppText>
+        <Ionicons
+          name={open ? 'chevron-up' : 'chevron-down'}
+          size={20}
+          color={colors.textSecondary}
+        />
+      </Pressable>
+      {open ? (
+        <>
+          <ModelSettings />
+          <AutoSaveToggle />
+          <AppText tone="secondary">
+            Requests today: {usage ?? '…'}{' '}
+            <AppText variant="caption" tone="secondary">
+              (counted on this phone; Google’s daily quota resets at midnight Pacific time)
+            </AppText>
+          </AppText>
+          <Button label="Refresh count" variant="secondary" size="small" onPress={onRefresh} />
+          <ApiKeyPanel />
+        </>
+      ) : null}
+    </Card>
   );
 }
 
@@ -225,6 +324,9 @@ export default function SettingsScreen() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [weight, setWeight] = useState<number | null>(null);
   const [targets, setTargets] = useState<NutritionTargets | null>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  /** `focus=ai`: opened from a "Tap to fix" link, so show the AI row at the top. */
+  const { focus } = useLocalSearchParams<{ focus?: string }>();
 
   const load = useCallback(() => {
     Promise.all([
@@ -246,27 +348,19 @@ export default function SettingsScreen() {
 
   // Refresh when returning from the edit screen or after a connection test.
   useFocusEffect(load);
+  useFocusEffect(
+    useCallback(() => {
+      if (focus !== 'ai') return;
+      scrollRef.current?.scrollTo({ y: 0, animated: false });
+      router.setParams({ focus: undefined });
+    }, [focus]),
+  );
 
   return (
-    <Screen>
+    <Screen scrollRef={scrollRef}>
       <AppText variant="title">Settings</AppText>
 
-      <Card>
-        <AppText variant="heading">Gemini AI & API key</AppText>
-        <AppText variant="caption" tone="secondary">
-          Changing the key never affects your logged data. It is stored on this phone.
-        </AppText>
-        <ApiKeyPanel onSaved={load} />
-        <AppText tone="secondary">
-          Requests today: {usage ?? '…'}{' '}
-          <AppText variant="caption" tone="secondary">
-            (counted on this phone; Google’s daily quota resets at midnight Pacific time)
-          </AppText>
-        </AppText>
-        <Button label="Refresh count" variant="secondary" onPress={load} />
-        <ModelSettings />
-        <AutoSaveToggle />
-      </Card>
+      <AIRow />
 
       <Card>
         <AppText variant="heading">Profile & goals</AppText>
@@ -359,6 +453,8 @@ export default function SettingsScreen() {
         />
       </Card>
 
+      <AdvancedSettings usage={usage} onRefresh={load} />
+
       <Card>
         <AppText variant="heading">About</AppText>
         <AppText tone="secondary">Database schema version: {schemaVersion ?? '…'}</AppText>
@@ -373,5 +469,7 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   unitRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   unitLabel: { width: 64 },
+  aiRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44 },
   flex: { flex: 1 },
+  bold: { fontWeight: '600' },
 });

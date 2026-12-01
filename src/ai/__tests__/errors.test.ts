@@ -1,4 +1,4 @@
-import { AIError, classifyGeminiError, userMessage } from '@/ai/errors';
+import { AIError, BAD_KEY_TEXT, classifyGeminiError, NO_KEY_TEXT, userMessage } from '@/ai/errors';
 
 /** Captured verbatim from the live endpoint with a bad key (Nov 2026). */
 const REAL_INVALID_KEY_BODY = [
@@ -78,7 +78,10 @@ describe('classifyGeminiError', () => {
   });
 
   it('produces friendly messages', () => {
-    expect(userMessage(new AIError('invalid_key', 'x'))).toMatch(/Settings/);
+    expect(userMessage(new AIError('invalid_key', 'x'))).toBe(BAD_KEY_TEXT);
+    // No key yet is not an error the user made: no "invalid" wording.
+    expect(userMessage(new AIError('no_key', 'x'))).toBe(NO_KEY_TEXT);
+    expect(NO_KEY_TEXT).not.toMatch(/invalid/i);
     expect(userMessage(new AIError('rate_limited', 'x'))).toMatch(/minute/);
   });
 });
