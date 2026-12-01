@@ -104,6 +104,11 @@ entirely on your phone and talks directly to Gemini. **No PC needed.**
    ```
    Answer **Yes** to create the project.
 
+4. Turn on instant updates (adds the update link to `app.json` and channels to `eas.json`):
+   ```
+   npx eas-cli@latest update:configure
+   ```
+
 ### Build
 
 ```
@@ -133,6 +138,15 @@ Run the same `build` command again and install the new APK **over** the old one 
 keystore, so your data is kept). Don't uninstall first: uninstalling deletes all app data.
 To be safe, make a backup first: **Settings → Reminders & data → Create backup file**.
 
+### Sending small changes without rebuilding (instant updates)
+
+For changes to screens, text or AI behaviour:
+```
+npx eas-cli@latest update --channel preview --environment preview --message "what changed"
+```
+Then close NutriChat fully and open it again (sometimes twice). New phone features (new native
+modules) still need a new build.
+
 ### Moving to a new phone
 
 1. Old phone: **Settings → Reminders & data → Create backup file**, then send the file to
@@ -154,3 +168,32 @@ gradlew.bat assembleRelease
 The APK lands in `android/app/build/outputs/apk/release/`. Note: a local release build is
 signed with a debug key by default — you'd need to set up your own keystore for updates.
 EAS handles all of this for you, which is why it's the recommended route.
+
+---
+
+## 4. Google sign-in and Drive backup (free, about 10 minutes, once)
+
+Google only lets NutriChat sign in after you register the app's ID and signature. Do this
+after the first build (the signature is created then).
+
+1. Get the signature fingerprint:
+   ```
+   npx eas-cli@latest credentials --platform android
+   ```
+   Choose **preview** (or the profile you built), then copy the **SHA-1 Fingerprint**.
+2. Open **https://console.cloud.google.com** with your Google account. Create a project
+   (for example "NutriChat").
+3. **APIs & Services → Library**: search **Google Drive API** and tap **Enable**.
+4. **Google Auth platform** (OAuth consent screen): app name **NutriChat**, your email as
+   support and developer contact, audience **External**.
+   - **Data Access → Add scopes**: add `.../auth/drive.appdata` (non-sensitive).
+   - **Audience → Test users**: add your Gmail and anyone else using the app (for example your
+     sister). Or tap **Publish app** so anyone can sign in.
+5. **Credentials → Create credentials → OAuth client ID → Android**:
+   - Package name: `com.armxastra.nutrichat`
+   - SHA-1: the fingerprint from step 1
+6. Done. No code change or rebuild needed. In NutriChat open **Settings → Backup & Google
+   account → Sign in with Google**.
+
+If sign-in says "not set up for this app yet", the package name or SHA-1 in step 5 doesn't
+match. Check both.

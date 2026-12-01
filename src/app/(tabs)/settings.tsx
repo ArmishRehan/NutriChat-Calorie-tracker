@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import Constants from 'expo-constants';
 import { useCallback, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 
@@ -20,6 +21,7 @@ import { getSchemaVersion } from '@/db/migrate';
 import { getLatestWeightKg, getProfile, getTargetsFor } from '@/db/profileRepo';
 import { useAiKeyStore } from '@/features/apiKey/aiKeyStore';
 import { ApiKeyPanel } from '@/features/apiKey/ApiKeyPanel';
+import { COMPANY_NAME } from '@/features/onboarding/introSlides';
 import { removeKey } from '@/features/apiKey/connect';
 import type { NutritionTargets, Profile } from '@/features/profile/types';
 import {
@@ -461,13 +463,20 @@ export default function SettingsScreen() {
       <Card>
         <AppText variant="heading">Reminders & data</AppText>
         <Button label="Reminders" variant="secondary" onPress={() => router.push('/reminders')} />
-        <Button label="Data & backup" variant="secondary" onPress={() => router.push('/data')} />
+        <Button
+          label="Backup & Google account"
+          variant="secondary"
+          onPress={() => router.push('/data')}
+        />
       </Card>
 
       <AdvancedSettings usage={usage} onRefresh={load} />
 
       <Card>
         <AppText variant="heading">About</AppText>
+        <AppText>
+          NutriChat {Constants.expoConfig?.version ?? ''} by {COMPANY_NAME}
+        </AppText>
         <AppText tone="secondary">Database schema version: {schemaVersion ?? '…'}</AppText>
       </Card>
     </Screen>
