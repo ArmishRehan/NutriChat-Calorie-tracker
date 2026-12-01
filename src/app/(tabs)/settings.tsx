@@ -8,6 +8,7 @@ import { ActionSheet } from '@/components/ActionSheet';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
+import { CompanyLogo } from '@/components/CompanyLogo';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Screen } from '@/components/Screen';
 import { SegmentedControl } from '@/components/SegmentedControl';
@@ -21,7 +22,6 @@ import { getSchemaVersion } from '@/db/migrate';
 import { getLatestWeightKg, getProfile, getTargetsFor } from '@/db/profileRepo';
 import { useAiKeyStore } from '@/features/apiKey/aiKeyStore';
 import { ApiKeyPanel } from '@/features/apiKey/ApiKeyPanel';
-import { COMPANY_NAME } from '@/features/onboarding/introSlides';
 import { removeKey } from '@/features/apiKey/connect';
 import type { NutritionTargets, Profile } from '@/features/profile/types';
 import {
@@ -474,9 +474,8 @@ export default function SettingsScreen() {
 
       <Card>
         <AppText variant="heading">About</AppText>
-        <AppText>
-          NutriChat {Constants.expoConfig?.version ?? ''} by {COMPANY_NAME}
-        </AppText>
+        <CompanyLogo width={130} />
+        <AppText>NutriChat {Constants.expoConfig?.version ?? ''}</AppText>
         <AppText tone="secondary">Database schema version: {schemaVersion ?? '…'}</AppText>
       </Card>
     </Screen>

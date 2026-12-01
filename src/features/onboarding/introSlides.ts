@@ -1,4 +1,4 @@
-export const COMPANY_NAME = 'ARMX ASTRA';
+export const COMPANY_NAME = 'ARMIX ASTRA';
 
 /** The intro pages shown on first launch. Short, plain words, no em dashes. */
 export const INTRO_SLIDES = [
@@ -7,7 +7,7 @@ export const INTRO_SLIDES = [
     icon: 'leaf',
     title: 'Welcome to NutriChat',
     body: 'Track calories and macros just by chatting. It knows desi food.',
-    byline: `by ${COMPANY_NAME}`,
+    byline: true,
   },
   {
     key: 'log',

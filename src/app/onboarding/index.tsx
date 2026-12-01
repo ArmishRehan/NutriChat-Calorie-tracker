@@ -13,6 +13,7 @@ import {
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
+import { CompanyLogo } from '@/components/CompanyLogo';
 import { Screen } from '@/components/Screen';
 import { INTRO_SLIDES } from '@/features/onboarding/introSlides';
 import { spacing } from '@/theme/colors';
@@ -88,9 +89,9 @@ export default function Welcome() {
               {item.body}
             </AppText>
             {'byline' in item ? (
-              <AppText variant="caption" tone="secondary" style={styles.byline}>
-                {item.byline}
-              </AppText>
+              <View style={styles.byline}>
+                <CompanyLogo width={140} />
+              </View>
             ) : null}
           </View>
         )}
@@ -119,7 +120,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   center: { textAlign: 'center' },
-  byline: { letterSpacing: 1.5, marginTop: spacing.md },
+  byline: { marginTop: spacing.lg },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: spacing.xs },
   dot: { width: 8, height: 8, borderRadius: 4 },
   dotActive: { width: 20 },
