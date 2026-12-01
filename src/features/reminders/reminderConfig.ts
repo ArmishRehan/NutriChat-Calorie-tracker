@@ -13,6 +13,7 @@ export interface WaterReminder {
   on: boolean;
   everyHours: 2 | 3 | 4;
   fromHour: number;
+  /** Can be earlier than fromHour: then the range runs past midnight (12 PM to 3 AM). */
   toHour: number;
 }
 
@@ -82,7 +83,6 @@ export function normalizeReminders(raw: unknown): ReminderSettings {
   const w = (r.water ?? {}) as Partial<WaterReminder>;
   const dw = DEFAULT_REMINDERS.water;
   const fromHour = clampHour(w.fromHour, dw.fromHour);
-  const toHour = clampHour(w.toHour, dw.toHour);
   return {
     breakfast: simple('breakfast'),
     lunch: simple('lunch'),
@@ -93,7 +93,7 @@ export function normalizeReminders(raw: unknown): ReminderSettings {
       on: w.on === true,
       everyHours: w.everyHours === 2 || w.everyHours === 4 ? w.everyHours : 3,
       fromHour,
-      toHour: toHour > fromHour ? toHour : dw.toHour,
+      toHour: clampHour(w.toHour, dw.toHour),
     },
   };
 }
@@ -106,7 +106,10 @@ export function plannedNotifications(s: ReminderSettings): PlannedNotification[]
     if (r.on) out.push({ id: key, hour: r.hour, minute: r.minute, ...REMINDER_TEXT[key] });
   }
   if (s.water.on) {
-    for (let h = s.water.fromHour; h <= s.water.toHour; h += s.water.everyHours) {
+    const { fromHour, toHour, everyHours } = s.water;
+    const span = (toHour - fromHour + 24) % 24; // hours from "from" to "until", across midnight
+    for (let k = 0; k <= span; k += everyHours) {
+      const h = (fromHour + k) % 24;
       out.push({ id: `water-${h}`, hour: h, minute: 0, ...REMINDER_TEXT.water });
     }
   }

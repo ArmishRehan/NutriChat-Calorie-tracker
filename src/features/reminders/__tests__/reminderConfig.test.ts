@@ -30,6 +30,12 @@ describe('reminder settings', () => {
     ]);
   });
 
+  it('water can run past midnight (12 PM to 3 AM)', () => {
+    const s = normalizeReminders({ water: { on: true, everyHours: 3, fromHour: 12, toHour: 3 } });
+    expect(s.water.toHour).toBe(3);
+    expect(plannedNotifications(s).map((p) => p.hour)).toEqual([12, 15, 18, 21, 0, 3]);
+  });
+
   it('nothing is scheduled when everything is off', () => {
     expect(plannedNotifications(DEFAULT_REMINDERS)).toEqual([]);
   });

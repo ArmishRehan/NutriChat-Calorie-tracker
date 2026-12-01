@@ -80,7 +80,6 @@ export default function RemindersScreen() {
         p.kind === 'waterFrom'
           ? { ...reminders.water, fromHour: hour }
           : { ...reminders.water, toHour: hour };
-      if (water.toHour <= water.fromHour) return; // "until" must be after "from"
       void update({ ...reminders, water }, water.on);
     }
   };
