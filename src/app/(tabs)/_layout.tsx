@@ -1,9 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Tabs } from 'expo-router';
+import * as Notifications from 'expo-notifications';
+import { router, Tabs } from 'expo-router';
 import { useEffect, type ComponentProps } from 'react';
 import type { ColorValue } from 'react-native';
 
 import { startOfflineQueueWatcher, useChatStore } from '@/features/chat/chatStore';
+import { cleanUpPhotos } from '@/features/photo/cleanup';
+import { applyReminders, initNotifications } from '@/features/reminders/reminders';
+import { appToday } from '@/stores/appDay';
+import { useDataPrefsStore } from '@/stores/dataPrefsStore';
 import { useAppTheme } from '@/theme/useAppTheme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -29,6 +34,30 @@ export default function TabLayout() {
       .then(() => useChatStore.getState().processQueue())
       .catch((err: unknown) => console.error('chat startup failed', err));
     return startOfflineQueueWatcher();
+  }, []);
+
+  // Reminders and photo clean-up (Milestone 8). Re-applying reminders on start keeps them
+  // right after a restore or reinstall.
+  useEffect(() => {
+    initNotifications();
+    const prefs = useDataPrefsStore.getState();
+    prefs
+      .hydrate()
+      .then(async () => {
+        const { reminders, photoKeepDays } = useDataPrefsStore.getState();
+        const perm = await Notifications.getPermissionsAsync();
+        if (perm.granted) await applyReminders(reminders);
+        const removed = await cleanUpPhotos(photoKeepDays, appToday());
+        if (removed) console.log(`photo clean-up: removed ${removed}`);
+      })
+      .catch((err: unknown) => console.warn('startup housekeeping failed', err));
+
+    // Tapping a reminder opens the right tab.
+    const sub = Notifications.addNotificationResponseReceivedListener((r) => {
+      const open = r.notification.request.content.data?.open;
+      router.navigate(open === 'progress' ? '/progress' : '/log');
+    });
+    return () => sub.remove();
   }, []);
 
   return (

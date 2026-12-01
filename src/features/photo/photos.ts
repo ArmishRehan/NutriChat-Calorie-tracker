@@ -18,7 +18,7 @@ export class PhotoPermissionError extends Error {
 }
 
 /** Photos live in the app's own storage (not the gallery) and are removed with their message. */
-function photoDir(): Directory {
+export function photoDir(): Directory {
   const dir = new Directory(Paths.document, 'photos');
   if (!dir.exists) dir.create({ intermediates: true });
   return dir;
