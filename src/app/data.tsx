@@ -11,7 +11,7 @@ import { Screen } from '@/components/Screen';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { Toggle } from '@/components/Toggle';
 import { getAllSettings, setSetting } from '@/db/settingsRepo';
-import type { BackupSummary } from '@/features/backup/backup';
+import { backupDateLabel as when, describeBackup as describe } from '@/features/backup/backup';
 import {
   deleteAllData,
   exportBackup,
@@ -24,17 +24,8 @@ import { appToday } from '@/stores/appDay';
 import { PHOTO_KEEP_OPTIONS, useDataPrefsStore, type PhotoKeepDays } from '@/stores/dataPrefsStore';
 import { spacing } from '@/theme/colors';
 import { useAppTheme } from '@/theme/useAppTheme';
-import { fromDateKey, toDateKey } from '@/utils/date';
 
 const mb = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-const when = (iso: string) =>
-  fromDateKey(toDateKey(new Date(iso))).toLocaleDateString(undefined, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
-const describe = (s: BackupSummary) =>
-  `${s.foods} food entries over ${s.days} day${s.days === 1 ? '' : 's'}, ${s.favourites} favourites, ${s.weights} weigh-ins${s.photos ? `, ${s.photos} photos` : ''}`;
 
 export default function DataScreen() {
   const { colors } = useAppTheme();

@@ -130,8 +130,16 @@ npx eas-cli@latest build --platform android --profile preview
 ### Updating to a new version
 
 Run the same `build` command again and install the new APK **over** the old one (same
-keystore → your data is kept). Don't uninstall first — uninstalling deletes all app data
-(use Settings → Export first, once that feature exists).
+keystore, so your data is kept). Don't uninstall first: uninstalling deletes all app data.
+To be safe, make a backup first: **Settings → Reminders & data → Create backup file**.
+
+### Moving to a new phone
+
+1. Old phone: **Settings → Reminders & data → Create backup file**, then send the file to
+   yourself (Google Drive, email or WhatsApp).
+2. New phone: install the APK, open NutriChat, tap **Get started → Restore my data** and pick
+   the file.
+3. Paste your Gemini key again (it is never put in backup files).
 
 ### Alternative: local build (only if you install Android Studio)
 

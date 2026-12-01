@@ -1,5 +1,6 @@
 import { getDb } from '@/db/client';
 import { getSchemaVersion } from '@/db/migrate';
+import { fromDateKey, toDateKey } from '@/utils/date';
 
 /**
  * Backup = one JSON file with every table (and optionally the meal photos as base64).
@@ -80,6 +81,18 @@ export function summarize(b: Backup): BackupSummary {
     photos: Object.keys(b.photos ?? {}).length,
   };
 }
+
+/** "30 Nov 2026" for when a backup was made. */
+export const backupDateLabel = (iso: string) =>
+  fromDateKey(toDateKey(new Date(iso))).toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+
+/** One line describing what a backup holds. */
+export const describeBackup = (s: BackupSummary) =>
+  `${s.foods} food entries over ${s.days} day${s.days === 1 ? '' : 's'}, ${s.favourites} favourites, ${s.weights} weigh-ins${s.photos ? `, ${s.photos} photos` : ''}`;
 
 /** Parses and checks a backup file. Throws an Error with a user-facing message. */
 export function parseBackup(text: string, currentSchemaVersion: number): Backup {
