@@ -17,8 +17,6 @@ import { TimePickerModal } from '@/components/TimePickerModal';
 import { Toggle } from '@/components/Toggle';
 import { GEMINI } from '@/config';
 import { getApiUsage } from '@/db/apiUsageRepo';
-import { getDb } from '@/db/client';
-import { getSchemaVersion } from '@/db/migrate';
 import { getLatestWeightKg, getProfile, getTargetsFor } from '@/db/profileRepo';
 import { useAiKeyStore } from '@/features/apiKey/aiKeyStore';
 import { ApiKeyPanel } from '@/features/apiKey/ApiKeyPanel';
@@ -325,7 +323,6 @@ export default function SettingsScreen() {
   const setTheme = useSettingsStore((s) => s.setTheme);
   const units = useSettingsStore((s) => s.units);
   const setUnits = useSettingsStore((s) => s.setUnits);
-  const [schemaVersion, setSchemaVersion] = useState<number | null>(null);
   const [usage, setUsage] = useState<number | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [weight, setWeight] = useState<number | null>(null);
@@ -335,15 +332,8 @@ export default function SettingsScreen() {
   const { focus } = useLocalSearchParams<{ focus?: string }>();
 
   const load = useCallback(() => {
-    Promise.all([
-      getDb().then(getSchemaVersion),
-      getApiUsage(),
-      getProfile(),
-      getLatestWeightKg(),
-      getTargetsFor(),
-    ])
-      .then(([v, u, p, w, t]) => {
-        setSchemaVersion(v);
+    Promise.all([getApiUsage(), getProfile(), getLatestWeightKg(), getTargetsFor()])
+      .then(([u, p, w, t]) => {
         setUsage(u);
         setProfile(p);
         setWeight(w);
@@ -476,7 +466,6 @@ export default function SettingsScreen() {
         <AppText variant="heading">About</AppText>
         <CompanyLogo width={130} />
         <AppText>NutriChat {Constants.expoConfig?.version ?? ''}</AppText>
-        <AppText tone="secondary">Database schema version: {schemaVersion ?? '…'}</AppText>
       </Card>
     </Screen>
   );
