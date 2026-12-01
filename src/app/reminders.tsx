@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Banner } from '@/components/Banner';
@@ -10,6 +10,7 @@ import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Screen } from '@/components/Screen';
 import { SegmentedControl } from '@/components/SegmentedControl';
+import { Toggle } from '@/components/Toggle';
 import {
   formatTime,
   REMINDER_LABEL,
@@ -32,16 +33,29 @@ export default function RemindersScreen() {
   const setReminders = useDataPrefsStore((s) => s.setReminders);
   const [picking, setPicking] = useState<Picking | null>(null);
   const [blocked, setBlocked] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  /** Saves and reschedules. Turning something on asks for notification permission first. */
+  /**
+   * Flips the switch straight away, then asks for permission and reschedules. If permission
+   * is refused or scheduling fails, the change is undone and the reason is shown.
+   */
   const update = async (next: ReminderSettings, turningOn: boolean) => {
-    if (turningOn && !(await ensureNotificationPermission())) {
-      setBlocked(true);
-      return;
-    }
-    setBlocked(false);
+    const previous = reminders;
+    setError(null);
     await setReminders(next);
-    await applyReminders(next);
+    try {
+      if (turningOn && !(await ensureNotificationPermission())) {
+        setBlocked(true);
+        await setReminders(previous);
+        return;
+      }
+      setBlocked(false);
+      await applyReminders(next);
+    } catch (err) {
+      console.warn('reminders failed', err);
+      await setReminders(previous);
+      setError(`Could not set the reminder. ${err instanceof Error ? err.message : String(err)}`);
+    }
   };
 
   const pickedTime = (): TimeOfDay => {
@@ -94,6 +108,7 @@ export default function RemindersScreen() {
         Gentle nudges to log. They may arrive a few minutes late, which saves battery.
       </AppText>
 
+      {error ? <Banner tone="error">{error}</Banner> : null}
       {blocked ? (
         <Banner tone="warning">
           Notifications are off for NutriChat. Turn them on in your phone settings, then try again.
@@ -132,10 +147,9 @@ export default function RemindersScreen() {
                   </AppText>
                 </Pressable>
               </View>
-              <Switch
+              <Toggle
                 value={r.on}
                 onValueChange={(on) => void update({ ...reminders, [key]: { ...r, on } }, on)}
-                trackColor={{ true: colors.accent, false: colors.border }}
                 accessibilityLabel={`${REMINDER_LABEL[key]} reminder`}
               />
             </View>
@@ -153,12 +167,11 @@ export default function RemindersScreen() {
               {formatTime({ hour: reminders.water.toHour, minute: 0 })}
             </AppText>
           </View>
-          <Switch
+          <Toggle
             value={reminders.water.on}
             onValueChange={(on) =>
               void update({ ...reminders, water: { ...reminders.water, on } }, on)
             }
-            trackColor={{ true: colors.accent, false: colors.border }}
             accessibilityLabel="Water reminders"
           />
         </View>

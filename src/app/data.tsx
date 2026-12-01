@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Banner } from '@/components/Banner';
@@ -9,6 +9,7 @@ import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Screen } from '@/components/Screen';
 import { SegmentedControl } from '@/components/SegmentedControl';
+import { Toggle } from '@/components/Toggle';
 import { getAllSettings, setSetting } from '@/db/settingsRepo';
 import type { BackupSummary } from '@/features/backup/backup';
 import {
@@ -192,10 +193,9 @@ export default function DataScreen() {
               {storage.count} photos, {mb(storage.bytes)}
             </AppText>
           </View>
-          <Switch
+          <Toggle
             value={includePhotos}
             onValueChange={setIncludePhotos}
-            trackColor={{ true: colors.accent, false: colors.border }}
             accessibilityLabel="Include photos in the backup"
           />
         </View>
