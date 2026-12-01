@@ -6,17 +6,6 @@ Asian food, and everything stays on your phone.
 
 By **ARMIX ASTRA**.
 
-<p align="center">
-  <img src="docs/screenshots/welcome.png" width="200" alt="Welcome pages" />
-  <img src="docs/screenshots/today.png" width="200" alt="Today" />
-  <img src="docs/screenshots/log.png" width="200" alt="Chat log" />
-</p>
-<p align="center">
-  <img src="docs/screenshots/progress.png" width="200" alt="Progress and weekly report" />
-  <img src="docs/screenshots/favourites.png" width="200" alt="Favourites" />
-  <img src="docs/screenshots/settings.png" width="200" alt="Settings" />
-</p>
-
 ## Features
 
 - **Chat logging.** Type "2 roti with daal" and get a full breakdown in seconds.
