@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
+import { fibreTargetG } from '@/features/profile/calc';
 import { radius, spacing } from '@/theme/colors';
 import { useAppTheme } from '@/theme/useAppTheme';
 import { fmtMacro } from '@/utils/format';
@@ -42,10 +43,11 @@ interface MacroBarsProps {
   proteinG: number;
   carbsG: number;
   fatG: number;
-  targets: { proteinG: number; carbsG: number; fatG: number } | null;
+  fiberG: number;
+  targets: { kcal: number; proteinG: number; carbsG: number; fatG: number } | null;
 }
 
-export function MacroBars({ proteinG, carbsG, fatG, targets }: MacroBarsProps) {
+export function MacroBars({ proteinG, carbsG, fatG, fiberG, targets }: MacroBarsProps) {
   const { colors } = useAppTheme();
   return (
     <View style={styles.root}>
@@ -69,6 +71,13 @@ export function MacroBars({ proteinG, carbsG, fatG, targets }: MacroBarsProps) {
         target={targets?.fatG ?? 0}
         unit="g"
         color={colors.fat}
+      />
+      <ProgressBar
+        label="Fibre"
+        value={fiberG}
+        target={fibreTargetG(targets?.kcal ?? 0)}
+        unit="g"
+        color={colors.fibre}
       />
     </View>
   );

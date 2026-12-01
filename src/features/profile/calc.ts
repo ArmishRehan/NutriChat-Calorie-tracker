@@ -179,3 +179,9 @@ export function planWarnings(p: PlanWarningInput): string[] {
   }
   return out;
 }
+
+/** kcal-based fibre goal (14 g per 1,000 kcal, the common guideline), e.g. 2,000 kcal -> 28 g. */
+export const FIBRE_G_PER_1000_KCAL = 14;
+export function fibreTargetG(kcal: number): number {
+  return kcal > 0 ? Math.round((kcal / 1000) * FIBRE_G_PER_1000_KCAL) : 0;
+}

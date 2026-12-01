@@ -20,6 +20,7 @@ export const palette = {
     protein: '#5B7DB1',
     carbs: '#A97F35',
     fat: '#B0607F',
+    fibre: '#6E8B3D',
     water: '#3F8FA5',
   },
   dark: {
@@ -37,6 +38,7 @@ export const palette = {
     protein: '#60A5FA',
     carbs: '#FBBF24',
     fat: '#F472B6',
+    fibre: '#A3C46B',
     water: '#22D3EE',
   },
 } as const;

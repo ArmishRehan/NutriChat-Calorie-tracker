@@ -22,6 +22,7 @@ const row = (date: string, kcalIn: number, extra: Partial<DayTotalsRow> = {}): D
   proteinG: 100,
   carbsG: 200,
   fatG: 60,
+  fiberG: 20,
   waterMl: 2000,
   foodCount: 3,
   ...extra,

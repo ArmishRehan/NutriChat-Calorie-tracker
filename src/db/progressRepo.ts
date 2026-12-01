@@ -9,6 +9,7 @@ export interface DayTotalsRow {
   proteinG: number;
   carbsG: number;
   fatG: number;
+  fiberG: number;
   waterMl: number;
   foodCount: number;
 }
@@ -35,7 +36,7 @@ export async function listDayTotals(from: DateKey, to: DateKey): Promise<DayTota
   const db = await getDb();
   const [food, ex, water] = await Promise.all([
     db.getAllAsync<Row>(
-      `SELECT date, SUM(kcal) AS kcal, SUM(protein_g) AS p, SUM(carbs_g) AS c, SUM(fat_g) AS f,
+      `SELECT date, SUM(kcal) AS kcal, SUM(protein_g) AS p, SUM(carbs_g) AS c, SUM(fat_g) AS f, SUM(COALESCE(fiber_g, 0)) AS fib,
               COUNT(*) AS cnt
        FROM food_entries WHERE date BETWEEN ? AND ? GROUP BY date`,
       from,
@@ -64,6 +65,7 @@ export async function listDayTotals(from: DateKey, to: DateKey): Promise<DayTota
         proteinG: 0,
         carbsG: 0,
         fatG: 0,
+        fiberG: 0,
         waterMl: 0,
         foodCount: 0,
       };
@@ -77,6 +79,7 @@ export async function listDayTotals(from: DateKey, to: DateKey): Promise<DayTota
     d.proteinG = n(r.p);
     d.carbsG = n(r.c);
     d.fatG = n(r.f);
+    d.fiberG = n(r.fib);
     d.foodCount = n(r.cnt);
   }
   for (const r of ex) get(String(r.date)).kcalOut = Math.round(n(r.kcal));

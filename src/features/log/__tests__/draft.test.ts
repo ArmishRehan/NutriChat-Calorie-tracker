@@ -89,7 +89,17 @@ describe('cardTotals', () => {
       mealType: 'lunch',
       foods: [
         roti,
-        { ...roti, id: 'd', name: 'Daal', kcal: 220.4, proteinG: 11.25, carbsG: 25, fatG: 8 },
+        // Fibre unknown (null) counts as 0 in the total.
+        {
+          ...roti,
+          id: 'd',
+          name: 'Daal',
+          kcal: 220.4,
+          proteinG: 11.25,
+          carbsG: 25,
+          fatG: 8,
+          fiberG: null,
+        },
       ],
       exercises: [
         {
@@ -104,7 +114,14 @@ describe('cardTotals', () => {
       weightKg: null,
       waterMl: null,
     });
-    expect(t).toEqual({ kcal: 460, proteinG: 19.3, carbsG: 73, fatG: 10, kcalBurned: 190 });
+    expect(t).toEqual({
+      kcal: 460,
+      proteinG: 19.3,
+      carbsG: 73,
+      fatG: 10,
+      fiberG: 6,
+      kcalBurned: 190,
+    });
   });
 
   it('is zero for an empty card', () => {
@@ -115,6 +132,7 @@ describe('cardTotals', () => {
       proteinG: 0,
       carbsG: 0,
       fatG: 0,
+      fiberG: 0,
       kcalBurned: 0,
     });
   });

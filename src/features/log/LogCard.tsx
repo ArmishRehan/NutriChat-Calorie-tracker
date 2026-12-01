@@ -50,6 +50,17 @@ interface LogCardProps {
   onFavourite?: () => void;
 }
 
+/** "Protein 8 g · Carbs 48 g · Fat 2 g · Fibre 3 g": full words, so Fat and Fibre never clash. */
+function macroLine(m: { proteinG: number; carbsG: number; fatG: number; fiberG: number | null }) {
+  const parts = [
+    `Protein ${fmtMacro(m.proteinG)} g`,
+    `Carbs ${fmtMacro(m.carbsG)} g`,
+    `Fat ${fmtMacro(m.fatG)} g`,
+  ];
+  if (m.fiberG) parts.push(`Fibre ${fmtMacro(m.fiberG)} g`);
+  return parts.join(' · ');
+}
+
 function ConfidenceDot({ level }: { level: DraftFood['confidence'] }) {
   const { colors } = useAppTheme();
   if (!level) return null;
@@ -193,7 +204,7 @@ export function LogCard({
             <ConfidenceDot level={f.confidence} />
           </View>
           <AppText variant="caption" tone="secondary">
-            P {fmtMacro(f.proteinG)} · C {fmtMacro(f.carbsG)} · F {fmtMacro(f.fatG)}
+            {macroLine(f)}
           </AppText>
           {f.assumptions ? (
             <AppText variant="caption" tone="secondary" style={styles.italic}>
@@ -306,8 +317,7 @@ export function LogCard({
       ) : null}
       {card.foods.length > 0 ? (
         <AppText variant="caption" tone="secondary">
-          Protein {fmtMacro(totals.proteinG)} g · Carbs {fmtMacro(totals.carbsG)} g · Fat{' '}
-          {fmtMacro(totals.fatG)} g
+          {macroLine(totals)}
         </AppText>
       ) : null}
 

@@ -138,6 +138,8 @@ export interface Totals {
   proteinG: number;
   carbsG: number;
   fatG: number;
+  /** Sum of the items that have a fibre value (unknown counts as 0). */
+  fiberG: number;
   kcalBurned: number;
 }
 
@@ -148,6 +150,7 @@ export function cardTotals(c: DraftCard): Totals {
     proteinG: roundMacro(sum((x) => x.proteinG)),
     carbsG: roundMacro(sum((x) => x.carbsG)),
     fatG: roundMacro(sum((x) => x.fatG)),
+    fiberG: roundMacro(sum((x) => x.fiberG ?? 0)),
     kcalBurned: roundKcal(c.exercises.reduce((a, x) => a + x.kcalBurned, 0)),
   };
 }

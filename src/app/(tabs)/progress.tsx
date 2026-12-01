@@ -21,6 +21,7 @@ import {
   type WeightPoint,
 } from '@/db/progressRepo';
 import { useChatStore } from '@/features/chat/chatStore';
+import { fibreTargetG } from '@/features/profile/calc';
 import { useDaySync } from '@/features/day/useDaySync';
 import { weeklyTips } from '@/features/progress/aiTips';
 import { BarChart, WeightChart } from '@/features/progress/charts';
@@ -374,6 +375,13 @@ export default function ProgressScreen() {
             target={lastGoal?.fatG ?? 0}
             unit="g"
             color={colors.fat}
+          />
+          <ProgressBar
+            label="Fibre"
+            value={avg((d) => d.fiberG)}
+            target={fibreTargetG(lastGoal?.kcal ?? 0)}
+            unit="g"
+            color={colors.fibre}
           />
           <ProgressBar
             label="Water"

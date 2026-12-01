@@ -148,6 +148,7 @@ export default function TodayScreen() {
             proteinG={totals.proteinG}
             carbsG={totals.carbsG}
             fatG={totals.fatG}
+            fiberG={totals.fiberG}
             targets={targets}
           />
         </Card>

@@ -3,10 +3,19 @@ import {
   bmrMifflinStJeor,
   calculatePlan,
   defaultWaterMl,
+  fibreTargetG,
   kcalFromMacros,
   macroSplit,
   planWarnings,
 } from '@/features/profile/calc';
+
+describe('fibreTargetG', () => {
+  it('is 14 g per 1,000 kcal', () => {
+    expect(fibreTargetG(2000)).toBe(28);
+    expect(fibreTargetG(1800)).toBe(25);
+    expect(fibreTargetG(0)).toBe(0);
+  });
+});
 
 describe('ageOn', () => {
   it('counts birthdays correctly', () => {

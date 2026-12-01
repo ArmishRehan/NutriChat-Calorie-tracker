@@ -180,6 +180,9 @@ describe('prompt context', () => {
     expect(text).toMatch(/male, 31 y, 175 cm, 82.5 kg/);
     expect(text).toMatch(/2100 kcal/);
     expect(text).toMatch(/640 kcal eaten, 190 kcal exercise/);
+    // Full words: "fat" and "fibre" can't be confused the way "F" and "F" could.
+    expect(text).toMatch(/fat 20 g, fibre 5 g/);
+    expect(text).not.toMatch(/\bF \d/);
     expect(text).toMatch(/UNSAVED draft/);
   });
 

@@ -17,6 +17,7 @@ export interface DayPoint {
   proteinG: number;
   carbsG: number;
   fatG: number;
+  fiberG: number;
   waterMl: number;
   proteinTarget: number;
 }
@@ -54,6 +55,7 @@ export function buildDays(
       proteinG: r?.proteinG ?? 0,
       carbsG: r?.carbsG ?? 0,
       fatG: r?.fatG ?? 0,
+      fiberG: r?.fiberG ?? 0,
       waterMl: r?.waterMl ?? 0,
       proteinTarget: g?.proteinG ?? 0,
     });

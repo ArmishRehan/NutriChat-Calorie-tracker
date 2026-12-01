@@ -114,6 +114,7 @@ export interface PromptContext {
     proteinG: number;
     carbsG: number;
     fatG: number;
+    fiberG?: number;
     waterMl: number;
   };
   /** True when the last assistant reply in the history is an unsaved draft. */
@@ -137,14 +138,16 @@ export function buildContextBlock(c: PromptContext): string {
   }
   if (c.targets) {
     const t = c.targets;
-    lines.push(`Daily targets: ${t.kcal} kcal, P ${t.proteinG} g, C ${t.carbsG} g, F ${t.fatG} g.`);
+    lines.push(
+      `Daily targets: ${t.kcal} kcal, protein ${t.proteinG} g, carbs ${t.carbsG} g, fat ${t.fatG} g.`,
+    );
   }
   if (c.favourites?.length) {
     lines.push(['Saved favourites:', ...c.favourites.map((f) => `- ${f}`)].join('\n'));
   }
   const d = c.today;
   lines.push(
-    `Logged on this day so far: ${d.kcalIn} kcal eaten, ${d.kcalOut} kcal exercise, P ${d.proteinG} g, C ${d.carbsG} g, F ${d.fatG} g, water ${d.waterMl} ml.`,
+    `Logged on this day so far: ${d.kcalIn} kcal eaten, ${d.kcalOut} kcal exercise, protein ${d.proteinG} g, carbs ${d.carbsG} g, fat ${d.fatG} g, fibre ${d.fiberG ?? 0} g, water ${d.waterMl} ml.`,
   );
   lines.push(
     c.draftOpen

@@ -148,6 +148,7 @@ export function buildPromptContext(args: {
       proteinG: today.proteinG,
       carbsG: today.carbsG,
       fatG: today.fatG,
+      fiberG: today.fiberG,
       waterMl: today.waterMl,
     },
     draftOpen,
