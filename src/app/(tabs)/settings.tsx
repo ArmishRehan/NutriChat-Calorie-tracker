@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Switch, View, type ScrollViewInstance } from 'react-native';
+import { Pressable, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 
 import { ActionSheet } from '@/components/ActionSheet';
 import { AppText } from '@/components/AppText';
@@ -11,6 +11,8 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Screen } from '@/components/Screen';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { TextField } from '@/components/TextField';
+import { TimePickerModal } from '@/components/TimePickerModal';
+import { Toggle } from '@/components/Toggle';
 import { GEMINI } from '@/config';
 import { getApiUsage } from '@/db/apiUsageRepo';
 import { getDb } from '@/db/client';
@@ -21,7 +23,6 @@ import { ApiKeyPanel } from '@/features/apiKey/ApiKeyPanel';
 import { removeKey } from '@/features/apiKey/connect';
 import type { NutritionTargets, Profile } from '@/features/profile/types';
 import {
-  DAY_START_HOURS,
   GLASS_ML_MAX,
   GLASS_ML_MIN,
   useSettingsStore,
@@ -29,7 +30,9 @@ import {
 } from '@/stores/settingsStore';
 import { spacing } from '@/theme/colors';
 import { useAppTheme } from '@/theme/useAppTheme';
+import { formatClock } from '@/utils/date';
 import { formatHeight, formatWeight, parseDecimal } from '@/utils/units';
+import { fibreTargetG } from '@/features/profile/calc';
 
 const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
   { value: 'system', label: 'System' },
@@ -122,7 +125,6 @@ function ModelSettings() {
 }
 
 function AutoSaveToggle() {
-  const { colors } = useAppTheme();
   const on = useSettingsStore((s) => s.autoSaveHighConfidence);
   const setOn = useSettingsStore((s) => s.setAutoSaveHighConfidence);
   return (
@@ -133,12 +135,9 @@ function AutoSaveToggle() {
           Skip the Save tap when the AI is sure about every item.
         </AppText>
       </View>
-      <Switch
+      <Toggle
         value={on}
         onValueChange={(v) => void setOn(v)}
-        trackColor={{ true: colors.accent, false: colors.border }}
-        thumbColor={colors.surface}
-        ios_backgroundColor={colors.border}
         accessibilityLabel="Auto-save high-confidence entries"
       />
     </View>
@@ -261,10 +260,6 @@ function GlassSetting() {
   return (
     <Card>
       <AppText variant="heading">Water glass size</AppText>
-      <AppText variant="caption" tone="secondary">
-        Used by “+ 1 glass” on the Today tab and when you tell the chat “2 glasses of water”.
-        Currently {glassMl} ml.
-      </AppText>
       <SegmentedControl
         accessibilityLabel="Glass size"
         options={GLASS_PRESETS.map((ml) => ({ value: ml, label: `${ml}` }))}
@@ -276,14 +271,13 @@ function GlassSetting() {
         }}
       />
       <TextField
-        label="Or your own size"
         value={custom}
         onChangeText={setCustom}
         onEndEditing={applyCustom}
         onSubmitEditing={applyCustom}
         keyboardType="number-pad"
         suffix="ml"
-        placeholder="e.g. 350"
+        placeholder="Custom size"
         error={error ?? undefined}
       />
     </Card>
@@ -292,23 +286,33 @@ function GlassSetting() {
 
 /** When a new log day begins, so late-night meals count towards the day before. */
 function DayStartSetting() {
-  const dayStartHour = useSettingsStore((s) => s.dayStartHour);
-  const setDayStartHour = useSettingsStore((s) => s.setDayStartHour);
+  const { colors } = useAppTheme();
+  const dayStartMinutes = useSettingsStore((s) => s.dayStartMinutes);
+  const setDayStartMinutes = useSettingsStore((s) => s.setDayStartMinutes);
+  const [clock, setClock] = useState(false);
+  const time = formatClock(dayStartMinutes);
+
   return (
     <Card>
-      <AppText variant="heading">New day starts at</AppText>
-      <AppText variant="caption" tone="secondary">
-        Food you log before this time counts towards the previous day. With 4 AM, a 1 AM snack is
-        part of yesterday. You can always open any day on the Log tab with the arrows.
-      </AppText>
-      <SegmentedControl
-        accessibilityLabel="New day starts at"
-        options={DAY_START_HOURS.map((h) => ({
-          value: h,
-          label: h === 0 ? '12 AM' : `${h} AM`,
-        }))}
-        value={dayStartHour}
-        onChange={(h) => void setDayStartHour(h)}
+      <View style={styles.aiRow}>
+        <AppText variant="heading" style={styles.flex}>
+          New day starts at
+        </AppText>
+        <Pressable
+          onPress={() => setClock(true)}
+          accessibilityRole="button"
+          accessibilityLabel={`New day starts at ${time}. Change`}
+          style={[styles.timeBtn, { backgroundColor: colors.surfaceAlt }]}>
+          <Ionicons name="time-outline" size={18} color={colors.accent} />
+          <AppText style={styles.bold}>{time}</AppText>
+        </Pressable>
+      </View>
+      <TimePickerModal
+        visible={clock}
+        title="New day starts at"
+        value={dayStartMinutes}
+        onSet={(m) => void setDayStartMinutes(m)}
+        onClose={() => setClock(false)}
       />
     </Card>
   );
@@ -383,7 +387,8 @@ export default function SettingsScreen() {
         )}
         {targets ? (
           <AppText tone="secondary">
-            {targets.kcal} kcal · P {targets.proteinG} g · C {targets.carbsG} g · F {targets.fatG} g
+            {targets.kcal} kcal · Protein {targets.proteinG} g · Carbs {targets.carbsG} g · Fat{' '}
+            {targets.fatG} g · Fibre {fibreTargetG(targets.kcal)} g
           </AppText>
         ) : null}
         <Button
@@ -453,14 +458,17 @@ export default function SettingsScreen() {
         />
       </Card>
 
+      <Card>
+        <AppText variant="heading">Reminders & data</AppText>
+        <Button label="Reminders" variant="secondary" onPress={() => router.push('/reminders')} />
+        <Button label="Data & backup" variant="secondary" onPress={() => router.push('/data')} />
+      </Card>
+
       <AdvancedSettings usage={usage} onRefresh={load} />
 
       <Card>
         <AppText variant="heading">About</AppText>
         <AppText tone="secondary">Database schema version: {schemaVersion ?? '…'}</AppText>
-        <AppText tone="secondary">
-          Reminders and data export/import arrive in a later milestone.
-        </AppText>
       </Card>
     </Screen>
   );
@@ -472,4 +480,12 @@ const styles = StyleSheet.create({
   aiRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44 },
   flex: { flex: 1 },
   bold: { fontWeight: '600' },
+  timeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    minHeight: 40,
+    paddingHorizontal: spacing.md,
+    borderRadius: 999,
+  },
 });

@@ -1,5 +1,6 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type Theme } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import * as SystemUI from 'expo-system-ui';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -49,6 +50,12 @@ export default function RootLayout() {
   const { ready, error } = useBootstrap();
   const onboardingComplete = useSettingsStore((s) => s.onboardingComplete);
   const { scheme, colors } = useAppTheme();
+
+  // The window behind every screen follows the theme, so dark mode has no light flashes during
+  // screen transitions or while the keyboard opens.
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(colors.background).catch(() => undefined);
+  }, [colors.background]);
 
   const navTheme = useMemo<Theme>(() => {
     const base = scheme === 'dark' ? DarkTheme : DefaultTheme;

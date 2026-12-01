@@ -36,13 +36,21 @@ export function nowIso(): string {
 }
 
 /**
- * The log day for a moment in time when the user's day starts at `dayStartHour` (0–6) instead
- * of midnight. With 4, a snack at 01:30 on the 28th still belongs to the 27th.
+ * The log day for a moment in time when the user's day starts `dayStartMinutes` after midnight
+ * instead of at midnight. With 240 (4 AM), a snack at 01:30 on the 28th still belongs to the 27th.
  */
-export function logDayFor(now: Date, dayStartHour: number): DateKey {
+export function logDayFor(now: Date, dayStartMinutes: number): DateKey {
   const d = new Date(now);
-  d.setHours(d.getHours() - dayStartHour);
+  d.setMinutes(d.getMinutes() - dayStartMinutes);
   return toDateKey(d);
+}
+
+/** Minutes after midnight as a 12-hour clock time, e.g. 270 → "4:30 AM", 0 → "12:00 AM". */
+export function formatClock(minutes: number): string {
+  const h24 = Math.floor(minutes / 60) % 24;
+  const m = minutes % 60;
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${h12}:${String(m).padStart(2, '0')} ${h24 < 12 ? 'AM' : 'PM'}`;
 }
 
 /** "Today", "Yesterday" (relative to `today`) or e.g. "Fri 27 Nov". */

@@ -129,7 +129,7 @@ export function ConnectAI({ onConnected }: { onConnected?: () => void }) {
               accessibilityRole="button"
               accessibilityLabel="Paste key"
               hitSlop={8}
-              style={[styles.pasteBtn, { backgroundColor: colors.surface }]}>
+              style={[styles.pasteBtn, { backgroundColor: colors.elevated }]}>
               <AppText variant="caption" tone="accent" style={styles.bold}>
                 Paste
               </AppText>

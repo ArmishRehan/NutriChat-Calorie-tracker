@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { MealType } from '@/ai/schema';
@@ -7,6 +7,7 @@ import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { TextField } from '@/components/TextField';
+import { Toggle } from '@/components/Toggle';
 import { editFood, type DraftFood } from '@/features/log/draft';
 import { MEAL_LABEL, MEAL_ORDER } from '@/features/today/entryDraft';
 import { radius, spacing } from '@/theme/colors';
@@ -181,12 +182,9 @@ export function FoodEditor({ item, isNew, onSave, onCancel, meal, onDelete }: Fo
                 <AppText variant="caption" tone="secondary" style={styles.flex}>
                   Scale nutrition with quantity / weight
                 </AppText>
-                <Switch
+                <Toggle
                   value={scale}
                   onValueChange={setScale}
-                  trackColor={{ true: colors.accent, false: colors.border }}
-                  thumbColor={colors.surface}
-                  ios_backgroundColor={colors.border}
                   accessibilityLabel="Scale nutrition with quantity or weight"
                 />
               </View>

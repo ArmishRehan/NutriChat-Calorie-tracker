@@ -13,10 +13,14 @@ export interface Units {
   volume: VolumeUnit;
 }
 
-/** Hours after midnight at which a new log day begins (late-night meals count as the day before). */
-export const DAY_START_HOURS = [0, 2, 4, 6] as const;
-export type DayStartHour = (typeof DAY_START_HOURS)[number];
-export const DEFAULT_DAY_START_HOUR: DayStartHour = 4;
+/**
+ * When a new log day begins, in minutes after midnight (late-night meals count as the day
+ * before). Any time from 12:00 AM to 11:59 AM, set with the clock in Settings.
+ */
+export const DAY_START_MAX_MINUTES = 11 * 60 + 59;
+export const DEFAULT_DAY_START_MINUTES = 240;
+export const clampDayStart = (minutes: number): number =>
+  Math.round(Math.min(DAY_START_MAX_MINUTES, Math.max(0, minutes)));
 
 /** Size of "1 glass" of water, for the Today button and for the AI. */
 export const DEFAULT_GLASS_ML = 250;
@@ -40,8 +44,8 @@ interface SettingsState {
   units: Units;
   /** Save AI cards automatically when every item is high confidence (default off). */
   autoSaveHighConfidence: boolean;
-  /** A new log day begins at this hour (0 = midnight). */
-  dayStartHour: DayStartHour;
+  /** A new log day begins this many minutes after midnight (0 = midnight). */
+  dayStartMinutes: number;
   /** ml in one glass of water. */
   glassMl: number;
   hydrate: () => Promise<void>;
@@ -52,8 +56,17 @@ interface SettingsState {
   setFallbackModelIds: (ids: string[]) => Promise<void>;
   setUnits: (patch: Partial<Units>) => Promise<void>;
   setAutoSaveHighConfidence: (on: boolean) => Promise<void>;
-  setDayStartHour: (h: DayStartHour) => Promise<void>;
+  setDayStartMinutes: (minutes: number) => Promise<void>;
   setGlassMl: (ml: number) => Promise<void>;
+}
+
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/** Saved minutes, or the older whole-hour setting (before the clock picker), or the default. */
+export function storedDayStart(minutes: unknown, legacyHour: unknown): number {
+  if (isNum(minutes)) return clampDayStart(minutes);
+  if (isNum(legacyHour)) return clampDayStart(legacyHour * 60);
+  return DEFAULT_DAY_START_MINUTES;
 }
 
 const pick = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
@@ -69,7 +82,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   fallbackModelIds: GEMINI.defaultFallbackModelIds,
   units: DEFAULT_UNITS,
   autoSaveHighConfidence: false,
-  dayStartHour: DEFAULT_DAY_START_HOUR,
+  dayStartMinutes: DEFAULT_DAY_START_MINUTES,
   glassMl: DEFAULT_GLASS_ML,
 
   hydrate: async () => {
@@ -92,9 +105,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         ? all.fallbackModelIds.filter((m): m is string => typeof m === 'string' && m.trim() !== '')
         : GEMINI.defaultFallbackModelIds,
       autoSaveHighConfidence: all.autoSaveHighConfidence === true,
-      dayStartHour: (DAY_START_HOURS as readonly number[]).includes(all.dayStartHour as number)
-        ? (all.dayStartHour as DayStartHour)
-        : DEFAULT_DAY_START_HOUR,
+      dayStartMinutes: storedDayStart(all.dayStartMinutes, all.dayStartHour),
       glassMl:
         typeof all.glassMl === 'number' && Number.isFinite(all.glassMl)
           ? clampGlassMl(all.glassMl)
@@ -146,9 +157,10 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     await setSetting('glassMl', glassMl);
   },
 
-  setDayStartHour: async (dayStartHour) => {
-    set({ dayStartHour });
-    await setSetting('dayStartHour', dayStartHour);
+  setDayStartMinutes: async (minutes) => {
+    const dayStartMinutes = clampDayStart(minutes);
+    set({ dayStartMinutes });
+    await setSetting('dayStartMinutes', dayStartMinutes);
   },
 
   setUnits: async (patch) => {

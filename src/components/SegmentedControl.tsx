@@ -41,7 +41,7 @@ export function SegmentedControl<T extends string | number>({
               styles.item,
               selected && [
                 styles.selected,
-                { backgroundColor: colors.surface, borderColor: colors.border },
+                { backgroundColor: colors.elevated, borderColor: colors.border },
               ],
             ]}>
             <AppText

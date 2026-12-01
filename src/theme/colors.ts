@@ -1,14 +1,19 @@
 /**
- * NutriChat palette: calm near-whites and soft greys with one muted sage-green accent.
- * Every hue has a natural dark-mode counterpart (dark mode is still the old palette for now).
- * Text colours pass WCAG AA on surface and background; macro colours are for bars and icons
- * (3:1+), not small text.
+ * NutriChat palette: calm and minimal, with one muted sage-green accent.
+ * Light: near-whites and soft greys. Dark: soft charcoal with a faint green tint (never pure
+ * black) and off-white text, with a lighter sage so the accent stays readable.
+ * Text colours pass WCAG AA on surface and background in both; macro colours are for bars and
+ * icons (3:1+), not small text. `elevated` is for raised bits on a surfaceAlt track (e.g. the
+ * chosen option in a segmented control): white in light mode, a lighter grey in dark mode.
  */
 export const palette = {
   light: {
     background: '#F7F7F4',
     surface: '#FFFFFF',
     surfaceAlt: '#F0F0EB',
+    elevated: '#FFFFFF',
+    /** Switch thumbs and similar knobs. */
+    knob: '#FFFFFF',
     border: '#E6E6E0',
     text: '#1A1C19',
     textSecondary: '#6B6E68',
@@ -24,22 +29,24 @@ export const palette = {
     water: '#3F8FA5',
   },
   dark: {
-    background: '#0B0F0C',
-    surface: '#151A16',
-    surfaceAlt: '#1D241F',
-    border: '#2A322C',
-    text: '#F3F4F6',
-    textSecondary: '#A1A9B3',
-    accent: '#22C55E',
-    accentSoft: '#14361F',
-    onAccent: '#04130A',
-    danger: '#F87171',
-    warning: '#FBBF24',
-    protein: '#60A5FA',
-    carbs: '#FBBF24',
-    fat: '#F472B6',
-    fibre: '#A3C46B',
-    water: '#22D3EE',
+    background: '#161816',
+    surface: '#1F221F',
+    surfaceAlt: '#292D29',
+    elevated: '#373C37',
+    knob: '#E6E8E3',
+    border: '#333833',
+    text: '#E6E8E3',
+    textSecondary: '#9DA39B',
+    accent: '#86BE93',
+    accentSoft: '#26352A',
+    onAccent: '#0F1D13',
+    danger: '#E3907F',
+    warning: '#D6B06C',
+    protein: '#8EA9D6',
+    carbs: '#D6B06C',
+    fat: '#D597B1',
+    fibre: '#A9C27E',
+    water: '#80BFCC',
   },
 } as const;
 

@@ -26,6 +26,7 @@
     },
     "plugins": [
       "expo-router",
+      "expo-system-ui",
       [
         "expo-splash-screen",
         {
@@ -33,7 +34,7 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 120,
           "dark": {
-            "backgroundColor": "#0B0F0C",
+            "backgroundColor": "#161816",
             "image": "./assets/images/splash-icon.png"
           }
         }
@@ -48,6 +49,13 @@
           "photosPermission": "NutriChat uses your photos so the AI can estimate the food on your plate.",
           "cameraPermission": "NutriChat uses the camera so you can photograph your meal for a calorie estimate.",
           "microphonePermission": false
+        }
+      ],
+      "expo-sharing",
+      [
+        "expo-notifications",
+        {
+          "color": "#3F7D4E"
         }
       ]
     ],
