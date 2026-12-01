@@ -66,6 +66,20 @@
     },
     "runtimeVersion": {
       "policy": "appVersion"
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "e2a3899a-edbb-4134-b674-251caa3a46ff"
+      }
+    },
+    "owner": "armishrehan",
+    "updates": {
+      "url": "https://u.expo.dev/e2a3899a-edbb-4134-b674-251caa3a46ff"
     }
   }
 }
