@@ -329,7 +329,10 @@ export const useChatStore = create<ChatState>((set, get) => {
       if (get().followToday && get().day !== today) {
         set({ day: today, messages: [], loaded: false });
         await loadDay(today);
+        return;
       }
+      // Goals or entries may have changed on another screen (e.g. Settings).
+      await get().refreshTotals();
     },
 
     refreshTotals: async () => {

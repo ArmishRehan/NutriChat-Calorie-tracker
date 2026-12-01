@@ -11,6 +11,8 @@ import { PlanEditor } from '@/features/profile/PlanEditor';
 import type { ParsedProfileForm } from '@/features/profile/profileValidation';
 import { usePlanState } from '@/features/profile/usePlanState';
 import { useSettingsStore } from '@/stores/settingsStore';
+import { useChatStore } from '@/features/chat/chatStore';
+import { appToday } from '@/stores/appDay';
 
 function PlanStepInner({ parsed }: { parsed: ParsedProfileForm }) {
   const plan = usePlanState(parsed);
@@ -23,7 +25,8 @@ function PlanStepInner({ parsed }: { parsed: ParsedProfileForm }) {
     if (!targets) return;
     setSaving(true);
     try {
-      await saveProfileAndTargets(parsed.profile, targets, parsed.weightKg);
+      await saveProfileAndTargets(parsed.profile, targets, parsed.weightKg, appToday());
+      await useChatStore.getState().refreshTotals();
       await setOnboardingComplete(true); // guard flips → router shows the tabs
       resetDraft();
     } catch (err) {

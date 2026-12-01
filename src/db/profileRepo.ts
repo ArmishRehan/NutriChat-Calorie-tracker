@@ -1,6 +1,6 @@
 import { getDb } from '@/db/client';
 import type { NutritionTargets, Profile } from '@/features/profile/types';
-import { nowIso, toDateKey } from '@/utils/date';
+import { nowIso, toDateKey, type DateKey } from '@/utils/date';
 
 interface ProfileRow {
   name: string;
@@ -71,10 +71,11 @@ export async function saveProfileAndTargets(
   profile: Profile,
   targets: NutritionTargets,
   currentWeightKg: number,
+  /** The user's current log day (honours "New day starts at"), so the new goal applies now. */
+  today: DateKey = toDateKey(),
 ): Promise<void> {
   const db = await getDb();
   const now = nowIso();
-  const today = toDateKey();
   const previousWeight = await getLatestWeightKg(today);
 
   await db.withTransactionAsync(async () => {

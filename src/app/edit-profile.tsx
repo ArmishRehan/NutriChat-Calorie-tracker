@@ -23,6 +23,8 @@ import {
 import type { NutritionTargets } from '@/features/profile/types';
 import { usePlanState } from '@/features/profile/usePlanState';
 import { useSettingsStore } from '@/stores/settingsStore';
+import { useChatStore } from '@/features/chat/chatStore';
+import { appToday } from '@/stores/appDay';
 
 function PlanSection({
   parsed,
@@ -39,7 +41,9 @@ function PlanSection({
     if (!targets) return;
     setSaving(true);
     try {
-      await saveProfileAndTargets(parsed.profile, targets, parsed.weightKg);
+      await saveProfileAndTargets(parsed.profile, targets, parsed.weightKg, appToday());
+      // Today / Log / Progress show the new goal straight away.
+      await useChatStore.getState().refreshTotals();
       router.back();
     } catch (err) {
       setSaving(false);
